@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#100e0d" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f1ec" media="(prefers-color-scheme: light)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Köprü" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <title>Köprü</title>
+  </head>
+  <body>
+    <header class="top">
+      <img src="/icon.svg" alt="" class="logo" />
+      <div class="top-text">
+        <strong>Köprü</strong>
+        <span id="pc" class="sub"></span>
+      </div>
+      <span id="state" class="state"><i></i><span></span></span>
+    </header>
+
+    <main id="screen-wait" class="screen hidden">
+      <div class="center">
+        <div class="spinner"></div>
+        <h1 data-t="waitTitle"></h1>
+        <p data-t="waitBody"></p>
+      </div>
+    </main>
+
+    <main id="screen-code" class="screen hidden">
+      <div class="center">
+        <h1 data-t="codeTitle"></h1>
+        <p data-t="codeBody"></p>
+        <form id="code-form" class="code-form">
+          <input id="code" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" maxlength="6" spellcheck="false" />
+          <button class="btn" type="submit" data-t="connect"></button>
+        </form>
+        <p id="code-error" class="code-error hidden"></p>
+      </div>
+    </main>
+
+    <main id="screen-error" class="screen hidden">
+      <div class="center">
+        <div class="badge-icon">!</div>
+        <h1 id="error-title"></h1>
+        <p id="error-body"></p>
+        <button id="retry" class="btn" data-t="retry"></button>
+      </div>
+    </main>
+
+    <main id="screen-main" class="screen hidden">
+      <section class="card">
+        <h2 data-t="sendTitle"></h2>
+        <div class="pickers">
+          <label class="picker primary">
+            <input id="pick-media" type="file" accept="image/*,video/*" multiple />
+            <span class="picker-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z" /><circle cx="9" cy="10" r="1.8" /><path d="m4 17 5-5 4 4 3-3 4 4" /></svg>
+            </span>
+            <span data-t="pickMedia"></span>
+          </label>
+          <label class="picker">
+            <input id="pick-files" type="file" multiple />
+            <span class="picker-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" /></svg>
+            </span>
+            <span data-t="pickFiles"></span>
+          </label>
+        </div>
+        <ul id="uploads" class="list"></ul>
+      </section>
+
+      <section class="card">
+        <h2 data-t="textTitle"></h2>
+        <form id="text-form" class="text-form">
+          <textarea id="text" rows="3" data-tp="textPlaceholder"></textarea>
+          <button class="btn" type="submit" data-t="send"></button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2 data-t="fromPc"></h2>
+        <p id="offers-empty" class="muted" data-t="offersEmpty"></p>
+        <ul id="offers" class="list"></ul>
+      </section>
+
+      <section class="card">
+        <h2 data-t="texts"></h2>
+        <p id="texts-empty" class="muted" data-t="textsEmpty"></p>
+        <ul id="texts" class="list"></ul>
+      </section>
+
+      <p class="foot muted" data-t="foot"></p>
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,73 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and publish (e.g. v1.0.0)
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  windows:
+    name: Build Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - run: npm ci
+      - run: npm test
+      - run: npm run tauri build
+
+      - name: Check the bundled tools
+        shell: pwsh
+        run: |
+          foreach ($f in 'adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll', 'scrcpy-server') {
+            if (-not (Test-Path "src-tauri/target/release/tools/$f")) { throw "missing tools/$f" }
+          }
+
+      - name: Collect installer
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Copy-Item $setup.FullName Kopru_x64-setup.exe
+          $hash = (Get-FileHash Kopru_x64-setup.exe -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::WriteAllText("$PWD/Kopru_x64-setup.exe.sha256", "$hash  Kopru_x64-setup.exe`n")
+          $version = "${{ env.TAG }}".TrimStart('v')
+          $lines = Get-Content CHANGELOG.md
+          $start = ($lines | Select-String -Pattern "^## $([regex]::Escape($version))\b").LineNumber
+          if ($start) {
+            $rest = $lines[$start..($lines.Length - 1)]
+            $end = ($rest | Select-String -Pattern '^## ' | Select-Object -First 1).LineNumber
+            $notes = if ($end) { $rest[0..($end - 2)] } else { $rest }
+          } else { $notes = @('See CHANGELOG.md') }
+          $notes | Out-File -Encoding utf8 notes.md
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ env.TAG }}" > /dev/null 2>&1; then
+            gh release upload "${{ env.TAG }}" Kopru_x64-setup.exe Kopru_x64-setup.exe.sha256 --clobber
+          else
+            gh release create "${{ env.TAG }}" Kopru_x64-setup.exe Kopru_x64-setup.exe.sha256 \
+              --title "Köprü ${{ env.TAG }}" --notes-file notes.md
+          fi

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/
+# Downloaded by scripts/fetch-tools.mjs (checksum-pinned scrcpy release)
+src-tauri/resources/tools/
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json

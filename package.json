@@ -1,0 +1,41 @@
+{
+  "name": "kopru",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Köprü: move files, photos, videos and text between your phone and PC, and use your Android phone's screen from the PC.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "tools": "node scripts/fetch-tools.mjs",
+    "predev": "npm run tools",
+    "dev": "vite",
+    "prebuild": "npm run tools",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/geist-mono": "5.3.0",
+    "@phosphor-icons/react": "2.1.10",
+    "@tauri-apps/api": "2.12.1",
+    "@tauri-apps/plugin-dialog": "2.8.1",
+    "@tauri-apps/plugin-opener": "2.7.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "uqr": "0.1.3",
+    "zustand": "5.0.15"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.1",
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.7",
+    "vitest": "3.2.7"
+  }
+}

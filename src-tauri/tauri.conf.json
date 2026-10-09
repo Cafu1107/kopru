@@ -1,0 +1,72 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Köprü",
+  "mainBinaryName": "kopru",
+  "version": "1.0.0",
+  "identifier": "com.cafu1107.kopru",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1430",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": {
+        "default-src": "'self' ipc: http://ipc.localhost",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: blob: http://127.0.0.1:*",
+        "media-src": "'self' blob: http://127.0.0.1:*",
+        "font-src": "'self' data:",
+        "connect-src": "'self' ipc: http://ipc.localhost ws://127.0.0.1:* http://127.0.0.1:*",
+        "worker-src": "'self' blob:",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "form-action": "'none'"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "resources/tools/adb.exe": "tools/adb.exe",
+      "resources/tools/AdbWinApi.dll": "tools/AdbWinApi.dll",
+      "resources/tools/AdbWinUsbApi.dll": "tools/AdbWinUsbApi.dll",
+      "resources/tools/scrcpy-server": "tools/scrcpy-server"
+    },
+    "category": "Utility",
+    "shortDescription": "Phone and PC, connected",
+    "longDescription": "Köprü moves files, photos, videos and text between your phone and your PC over USB or Wi-Fi, and lets you see and use your Android phone's screen from the PC. Nothing to install on the phone.",
+    "copyright": "Copyright (c) 2026 Cafu1107. MIT License.",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "languages": [
+          "Turkish",
+          "English"
+        ],
+        "displayLanguageSelector": true,
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "installer/hooks.nsh"
+      }
+    },
+    "publisher": "Cafu1107",
+    "homepage": "https://github.com/Cafu1107/kopru"
+  }
+}
