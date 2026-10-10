@@ -313,14 +313,20 @@ async fn control_session_clipboard_roundtrip() {
     let session = mirrors.get(&info.id).unwrap();
     assert!(session.clip);
     let mut rx = session.out_rx.lock().await.take().unwrap();
-    let text = "Köprü test ğüşİı 123";
+    // The control-only session runs with clipboard_autosync, so the server
+    // reports the clipboard only when it changes (GET_CLIPBOARD stays
+    // silent). A fresh text per run makes sure it does change.
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis();
+    let text = format!("Köprü test ğüşİı {stamp}");
+    let text = text.as_str();
     session
         .ctrl
         .send(mirror::set_clipboard_msg(text, false, 1))
         .await
         .unwrap();
-    tokio::time::sleep(Duration::from_millis(400)).await;
-    session.ctrl.send(vec![8, 0]).await.unwrap(); // GET_CLIPBOARD, no key
     let mut got = None;
     for _ in 0..10 {
         match next_out(&mut rx, 3).await {

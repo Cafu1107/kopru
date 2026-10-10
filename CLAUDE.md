@@ -23,6 +23,7 @@ Phone <-> PC bridge for Windows: Android screen mirroring/control, files, galler
 ## Gotchas
 - scrcpy 5 sends the 64-byte device name only after ALL sockets (video, audio, control) are accepted; reading it earlier hangs.
 - WebView2's hardware H.264 decoder holds 12-16 frames before output even with `max_num_reorder_frames=0`; a still phone screen then looks frozen. Use `prefer-software` (default) and draw in the decoder callback, not requestAnimationFrame (rAF stops when the window is covered).
+- With `clipboard_autosync=true` (the control-only session) scrcpy never answers GET_CLIPBOARD; it reports the clipboard only when it changes, and SET_CLIPBOARD with the text already there is a no-op. Device tests must use a fresh text per run.
 - Non-ASCII typing goes through SET_CLIPBOARD with paste; pastes are async, so fast typing is batched (180 ms) or characters overwrite each other.
 - The window origin (tauri.localhost / localhost:1430) differs from the bridge (127.0.0.1): `fetch` needs the CORS headers in `bridge::auth` (WS, img and video do not).
 - Git Bash rewrites `/data/...` arguments for adb.exe into Windows paths; prefix with `MSYS_NO_PATHCONV=1`.
