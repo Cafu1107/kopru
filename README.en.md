@@ -11,8 +11,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Cafu1107/kopru/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Cafu1107/kopru?color=ff5b1f" /></a>
+  <a href="https://github.com/Cafu1107/kopru/releases/latest/download/Kopru_x64-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-Kopru__x64--setup.exe-ff5b1f?style=for-the-badge&logo=windows&logoColor=white" /></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Cafu1107/kopru/releases/latest"><img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-ff5b1f" /></a>
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1a1512" />
+  <img alt="Tauri 2 + React" src="https://img.shields.io/badge/Tauri%202-React%2019-1a1512" />
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1a1512" /></a>
   <a href="README.md"><img alt="Türkçe" src="https://img.shields.io/badge/dil-Türkçe-1a1512" /></a>
 </p>
@@ -42,6 +47,8 @@
 ## Download
 
 [**Kopru_x64-setup.exe**](https://github.com/Cafu1107/kopru/releases/latest/download/Kopru_x64-setup.exe) (Windows 10/11, 64-bit). No administrator rights needed.
+
+> The installer is not code-signed, so Windows may say **"Windows protected your PC"**. Click **More info > Run anyway**. You can check the file against the `.sha256` file on the release page.
 
 ## Connect a phone
 
@@ -87,9 +94,12 @@ The page on the phone has three tabs: **Send** (the photos and files you pick go
 
 ## Privacy
 
-Everything stays on your PC and local network: no account, no cloud. Android access uses the adb permission you approve on the phone. Wi-Fi sharing accepts only local-network devices that have the QR code and your approval, and serves only files you chose. That connection is plain HTTP on the local network, so use it on networks you trust (home, school).
+Everything stays on your PC and local network: no account, no cloud. Android access uses the adb permission you approve on the phone. Wi-Fi sharing accepts only local-network devices that have the QR code and your approval, and serves only files you chose. That connection is plain HTTP on the local network, so use it on networks you trust (home, school). Files from phones get the Windows "downloaded from the internet" mark, and Köprü never starts program files (.exe, .bat, .lnk and similar) itself; it shows them in their folder. Details: [SECURITY.md](SECURITY.md).
 
 ## Development
+
+<details>
+<summary><b>For developers:</b> build and tests</summary>
 
 Needs Node.js 22, Rust stable, Visual Studio C++ build tools and WebView2.
 
@@ -101,6 +111,10 @@ cd src-tauri && cargo test
 KOPRU_TEST_SERIAL=emulator-5554 cargo test -- --ignored --test-threads=1   # real phone or emulator
 npm run tauri build
 ```
+
+`scripts/fetch-tools.mjs` downloads adb and scrcpy-server from the official scrcpy release and checks their SHA-256. The design system is in [DESIGN.md](DESIGN.md), code notes in [CLAUDE.md](CLAUDE.md).
+
+</details>
 
 ## Credits
 

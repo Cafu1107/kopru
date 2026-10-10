@@ -34,4 +34,5 @@ Phone <-> PC bridge for Windows: Android screen mirroring/control, files, galler
 - Every scrcpy session pushes its own jar (`/data/local/tmp/kopru-<scid>.jar`) because app-list and camera sessions start while a mirror session is running.
 - Camera sessions need Android 12 (sdk 31) and carry no audio; `list_apps` output wraps long names onto the next line (the package then sits on a 30-space indent).
 - `selfDrag` in the store makes the window's drop handlers ignore a drag that started inside Köprü, so dropping it back on the window does not send the files to the phone again.
+- Files from phones get Mark of the Web (`files::mark_from_phone`, after the final rename of every pull and upload), and anything that would run code goes through `open_or_reveal`, which shows it in Explorer instead of launching it. Keep new open/save paths on these two helpers.
 - On the phone page, never use CSS `text-transform: uppercase` for file extensions: under `lang="tr"` "zip" becomes "ZİP". Uppercase in JS instead.

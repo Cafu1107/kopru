@@ -17,6 +17,7 @@ A new look and six new features.
   - Texts appear as chat bubbles.
   - The page can be added to the home screen and opens like an app.
 - The Wi-Fi sharing page shows the pairing code in large type under the QR code. The light theme uses a neutral grey.
+- **Safer with files from phones:** files received or copied from a phone carry the Windows "downloaded from the internet" mark, so SmartScreen and Office Protected View check them. Köprü no longer starts program files (`.exe`, `.bat`, `.lnk` and similar) on a click; it shows them in their folder. Texts from phones are capped at 20,000 characters. See [SECURITY.md](SECURITY.md).
 
 ## 1.0.0 (2026-10-09)
 

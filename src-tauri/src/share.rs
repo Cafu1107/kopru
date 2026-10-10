@@ -36,6 +36,8 @@ const PAGE_HTML: &str = include_str!("../phone/index.html");
 const PAGE_JS: &str = include_str!("../phone/app.js");
 const PAGE_CSS: &str = include_str!("../phone/style.css");
 const PAGE_ICON: &str = include_str!("../phone/icon.svg");
+/// Longest text a phone may send; longer ones are cut.
+const MAX_TEXT_CHARS: usize = 20_000;
 const PAGE_MANIFEST: &str = include_str!("../phone/manifest.webmanifest");
 const TOUCH_ICON: &[u8] = include_bytes!("../phone/apple-touch-icon.png");
 const ICON_512: &[u8] = include_bytes!("../phone/icon-512.png");
@@ -776,7 +778,9 @@ async fn text(
     if req.text.trim().is_empty() {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    state.share.add_text(&phone.id, &req.text);
+    // A text, not a file: keep the 100 kept texts small.
+    let text: String = req.text.chars().take(MAX_TEXT_CHARS).collect();
+    state.share.add_text(&phone.id, &text);
     StatusCode::NO_CONTENT.into_response()
 }
 
@@ -890,6 +894,7 @@ async fn upload(
         let _ = app.emit("share-received", &item);
         return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
     }
+    crate::files::mark_from_phone(&path);
     item.state = "done".into();
     let _ = app.emit("share-received", &item);
     StatusCode::NO_CONTENT.into_response()

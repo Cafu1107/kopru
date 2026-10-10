@@ -335,6 +335,7 @@ export const tr = {
   'home.colPhone': 'Telefon',
   'home.colSize': 'Boyut',
   'home.colState': 'Durum',
+  'open.guarded': '{name} bir program dosyası. Güvenliğin için açılmadı, klasöründe gösterildi.',
   'home.ledgerEmpty': 'Henüz aktarım yok. Başlamak için bir telefonun üstüne dosya bırak.',
   'home.fromPhone': 'Telefondan',
   'home.toPhone': 'Telefona',

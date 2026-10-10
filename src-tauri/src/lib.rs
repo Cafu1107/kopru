@@ -163,8 +163,27 @@ fn reveal(app: AppHandle, path: String) -> Result<(), String> {
 
 #[tauri::command]
 fn open_path(app: AppHandle, path: String) -> Result<(), String> {
+    open_or_reveal(&app, &path)
+}
+
+/// Opens a file with its app, except files that would run code: those are
+/// shown in their folder, so one click on something a phone sent never
+/// starts a program.
+fn open_or_reveal(app: &AppHandle, path: &str) -> Result<(), String> {
+    let p = std::path::Path::new(path);
+    if p.is_file() && files::runs_code(p) {
+        let name = p
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let _ = app.emit("open-guarded", name);
+        return app
+            .opener()
+            .reveal_item_in_dir(path)
+            .map_err(|e| e.to_string());
+    }
     app.opener()
-        .open_path(&path, None::<&str>)
+        .open_path(path, None::<&str>)
         .map_err(|e| e.to_string())
 }
 
@@ -355,9 +374,7 @@ async fn open_remote(
         };
         let res = res.map(|_| vec![local2.to_string_lossy().into_owned()]);
         if res.is_ok() && launch {
-            let _ = app
-                .opener()
-                .open_path(local2.to_string_lossy(), None::<&str>);
+            let _ = open_or_reveal(&app, &local2.to_string_lossy());
         }
         let _ = p.finish(res);
     });

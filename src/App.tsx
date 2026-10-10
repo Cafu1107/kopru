@@ -130,6 +130,7 @@ function useMainEvents() {
       listen<{ serial: string; open: boolean }>('mirror-window', (e) => useStore.getState().setPoppedOut(e.payload.serial, e.payload.open)),
     );
     unlisten.push(listen<string>('adb-error', (e) => useStore.getState().toast('error', `${tNow()('err.adb')} ${e.payload}`)));
+    unlisten.push(listen<string>('open-guarded', (e) => useStore.getState().toast('info', tNow()('open.guarded', { name: e.payload }))));
     return () => {
       for (const u of unlisten) void u.then((f) => f());
     };

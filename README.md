@@ -11,8 +11,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Cafu1107/kopru/releases/latest"><img alt="Sürüm" src="https://img.shields.io/github/v/release/Cafu1107/kopru?color=ff5b1f" /></a>
+  <a href="https://github.com/Cafu1107/kopru/releases/latest/download/Kopru_x64-setup.exe"><img alt="Windows için indir" src="https://img.shields.io/badge/Windows%20i%C3%A7in%20indir-Kopru__x64--setup.exe-ff5b1f?style=for-the-badge&logo=windows&logoColor=white" /></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Cafu1107/kopru/releases/latest"><img alt="Sürüm 1.1.0" src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.1.0-ff5b1f" /></a>
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1a1512" />
+  <img alt="Tauri 2 + React" src="https://img.shields.io/badge/Tauri%202-React%2019-1a1512" />
   <a href="LICENSE"><img alt="Lisans: MIT" src="https://img.shields.io/badge/lisans-MIT-1a1512" /></a>
   <a href="README.en.md"><img alt="English" src="https://img.shields.io/badge/lang-English-1a1512" /></a>
 </p>
@@ -48,7 +53,9 @@
 
 ## İndir
 
-[**Köprü_x64-setup.exe**](https://github.com/Cafu1107/kopru/releases/latest/download/Kopru_x64-setup.exe) (Windows 10/11, 64 bit). Kurulum yönetici izni istemez.
+[**Kopru_x64-setup.exe**](https://github.com/Cafu1107/kopru/releases/latest/download/Kopru_x64-setup.exe) (Windows 10/11, 64 bit). Kurulum yönetici izni istemez.
+
+> Kurulum dosyası imzasız olduğu için Windows **"Bilgisayarınız Windows tarafından korundu"** diyebilir. **Ek bilgi > Yine de çalıştır**'a tıkla. Dosyanın doğru olduğunu sürüm sayfasındaki `.sha256` dosyasıyla kontrol edebilirsin.
 
 ## Telefonu bağla
 
@@ -98,14 +105,19 @@ Telefondaki sayfanın üç sekmesi var: **Gönder** (seçtiğin fotoğraf ve dos
 - **Dokunmalar çalışmıyor:** Xiaomi/Redmi/POCO için yukarıdaki güvenlik ayarını aç. Oppo/Realme/OnePlus'ta **İzin izlemeyi devre dışı bırak** seçeneği yardımcı olur.
 - **Telefon Wi-Fi paylaşım sayfasını açamıyor:** Windows güvenlik duvarı sorduğunda Köprü'ye izin ver; telefonun ve bilgisayarın aynı ağda olduğundan emin ol.
 - **Ses gelmiyor:** Telefon sesi Android 11 ve üzerinde çalışır. Android 11 ve 12'de ekranı açarken telefonun kilidi açık olmalı.
+- **Telefondan gelen bir program açılmıyor:** Köprü güvenlik için .exe, .bat, .lnk gibi dosyaları çalıştırmaz, klasöründe gösterir. Gerçekten güveniyorsan oradan açabilirsin.
 
 ## Gizlilik ve güvenlik
 
 - Her şey senin bilgisayarında ve yerel ağında olur; Köprü internete veri göndermez, hesap istemez.
 - Android bağlantısı, telefonda onayladığın adb yetkisiyle çalışır.
 - Wi-Fi paylaşımında yalnızca yerel ağdaki cihazlar, QR'daki kodla ve senin onayınla bağlanabilir; bilgisayar yalnızca senin paylaştığın dosyaları sunar. Bağlantı yerel ağda şifresizdir (HTTP), bu yüzden ev ve okul gibi güvendiğin ağlarda kullan.
+- Telefondan gelen dosyalar Windows'ta "internetten indirildi" olarak işaretlenir; Köprü program dosyalarını (.exe, .bat, .lnk gibi) açmaz, klasöründe gösterir. Ayrıntılar: [SECURITY.md](SECURITY.md).
 
 ## Geliştirme
+
+<details>
+<summary><b>Yazılımcılar için:</b> derleme ve testler</summary>
 
 Gereken: Node.js 22, Rust (stable), Visual Studio C++ derleme araçları, WebView2.
 
@@ -118,7 +130,9 @@ KOPRU_TEST_SERIAL=emulator-5554 cargo test -- --ignored --test-threads=1   # ger
 npm run tauri build      # kurulum dosyası
 ```
 
-`scripts/fetch-tools.mjs`, adb ve scrcpy-server'ı resmi scrcpy sürümünden SHA-256 doğrulamasıyla indirir.
+`scripts/fetch-tools.mjs`, adb ve scrcpy-server'ı resmi scrcpy sürümünden SHA-256 doğrulamasıyla indirir. Tasarım sistemi [DESIGN.md](DESIGN.md)'de, kod notları [CLAUDE.md](CLAUDE.md)'de.
+
+</details>
 
 ## Teşekkürler
 

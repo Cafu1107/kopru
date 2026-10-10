@@ -104,6 +104,75 @@ pub fn windows_name(name: &str) -> String {
     s
 }
 
+/// Marks a file that came from a phone the way Windows marks a download
+/// from the internet ("Mark of the Web"), so SmartScreen, script hosts and
+/// Office Protected View treat it with the same care. Skipped silently where
+/// the disk cannot hold it (FAT32 or exFAT sticks).
+pub fn mark_from_phone(path: &Path) {
+    #[cfg(windows)]
+    {
+        let mut ads = path.as_os_str().to_owned();
+        ads.push(":Zone.Identifier");
+        let _ = std::fs::write(PathBuf::from(ads), "[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
+    #[cfg(not(windows))]
+    let _ = path;
+}
+
+/// File types Windows would run rather than show. Köprü never launches
+/// these itself; it shows them in their folder instead.
+pub fn runs_code(path: &Path) -> bool {
+    const RUNNABLE: [&str; 44] = [
+        "exe",
+        "com",
+        "scr",
+        "pif",
+        "bat",
+        "cmd",
+        "ps1",
+        "psm1",
+        "psd1",
+        "vbs",
+        "vbe",
+        "js",
+        "jse",
+        "wsf",
+        "wsh",
+        "hta",
+        "msi",
+        "msp",
+        "mst",
+        "msix",
+        "msixbundle",
+        "appx",
+        "appxbundle",
+        "appinstaller",
+        "application",
+        "appref-ms",
+        "lnk",
+        "url",
+        "scf",
+        "reg",
+        "cpl",
+        "msc",
+        "inf",
+        "jar",
+        "gadget",
+        "chm",
+        "iso",
+        "img",
+        "vhd",
+        "vhdx",
+        "diagcab",
+        "settingcontent-ms",
+        "library-ms",
+        "search-ms",
+    ];
+    path.extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .is_some_and(|e| RUNNABLE.contains(&e.as_str()))
+}
+
 /// "photo.jpg" -> "photo (2).jpg"
 pub fn numbered(name: &str, n: u32) -> String {
     match name.rsplit_once('.') {
@@ -410,6 +479,7 @@ pub async fn pull(
         tokio::fs::rename(&part, &local)
             .await
             .map_err(|e| e.to_string())?;
+        mark_from_phone(&local);
         if f.mtime > 0 {
             let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(f.mtime as u64);
             if let Ok(file) = std::fs::File::options().write(true).open(&local) {
@@ -576,6 +646,7 @@ pub async fn pull_one_to(
     tokio::fs::rename(&part, local)
         .await
         .map_err(|e| e.to_string())?;
+    mark_from_phone(local);
     p.file_done();
     s.quit().await;
     Ok(())
@@ -659,6 +730,32 @@ mod tests {
         assert_eq!(windows_name("con.txt"), "_con.txt");
         assert_eq!(windows_name("trail. "), "trail");
         assert_eq!(windows_name("ödev şablonu.pdf"), "ödev şablonu.pdf");
+    }
+
+    #[test]
+    fn knows_files_that_run_code() {
+        assert!(runs_code(Path::new(r"C:\x\setup.EXE")));
+        assert!(runs_code(Path::new("kısayol.lnk")));
+        assert!(runs_code(Path::new("a.tar.ps1")));
+        assert!(!runs_code(Path::new("foto.jpg")));
+        assert!(!runs_code(Path::new("rapor.pdf")));
+        assert!(!runs_code(Path::new("klasör")));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn marks_files_from_phones_like_downloads() {
+        let dir = std::env::temp_dir().join(format!("kopru-motw-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("telefondan.txt");
+        std::fs::write(&f, "merhaba").unwrap();
+        mark_from_phone(&f);
+        let mut ads = f.as_os_str().to_owned();
+        ads.push(":Zone.Identifier");
+        let zone = std::fs::read_to_string(PathBuf::from(ads)).unwrap();
+        assert!(zone.contains("ZoneId=3"));
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "merhaba");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

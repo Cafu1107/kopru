@@ -337,6 +337,7 @@ export const en: Record<TKey, string> = {
   'home.colPhone': 'Phone',
   'home.colSize': 'Size',
   'home.colState': 'Status',
+  'open.guarded': '{name} is a program file. For your safety it was not opened; it is shown in its folder instead.',
   'home.ledgerEmpty': 'No transfers yet. Drop a file on a phone to start.',
   'home.fromPhone': 'From the phone',
   'home.toPhone': 'To the phone',
