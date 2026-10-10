@@ -50,7 +50,7 @@ export function TextPanel({ device }: { device: Device }) {
 
   return (
     <div className="textpanel">
-      <section className="card card-pad" style={{ display: 'grid', gap: 12 }}>
+      <section className="block" style={{ display: 'grid', gap: 12 }}>
         <div className="row">
           <TextAa size={18} color="var(--accent)" />
           <h2>{t('text.title')}</h2>
@@ -93,7 +93,7 @@ export function TextPanel({ device }: { device: Device }) {
         </span>
       </section>
 
-      <section className="card card-pad" style={{ display: 'grid', gap: 12 }}>
+      <section className="block" style={{ display: 'grid', gap: 12 }}>
         <div className="row">
           <ClipboardText size={18} color="var(--accent)" />
           <h2 style={{ flex: 1 }}>{t('clip.title')}</h2>

@@ -1,7 +1,7 @@
 {
   "name": "kopru",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Köprü: move files, photos, videos and text between your phone and PC, and use your Android phone's screen from the PC.",
   "type": "module",
   "license": "MIT",
@@ -17,11 +17,13 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@crabnebula/tauri-plugin-drag": "2.1.0",
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource-variable/geist-mono": "5.3.0",
     "@phosphor-icons/react": "2.1.10",
     "@tauri-apps/api": "2.12.1",
     "@tauri-apps/plugin-dialog": "2.8.1",
+    "@tauri-apps/plugin-notification": "2.5.1",
     "@tauri-apps/plugin-opener": "2.7.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",

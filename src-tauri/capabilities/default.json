@@ -1,9 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the main window",
+  "description": "Permissions for the main window and pop-out phone screens",
   "windows": [
-    "main"
+    "main",
+    "mirror-*"
   ],
   "permissions": [
     "core:default",
@@ -12,6 +13,11 @@
     "core:window:allow-set-focus",
     "dialog:allow-open",
     "dialog:allow-save",
-    "opener:allow-open-url"
+    "opener:allow-open-url",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-close",
+    "core:window:allow-set-title",
+    "drag:default",
+    "notification:default"
   ]
 }

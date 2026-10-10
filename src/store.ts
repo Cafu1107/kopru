@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import type { AppInfo, Device, Received, Settings, SharePhone, TextItem, Transfer } from './lib/api';
+import type { AppInfo, Device, PhoneNotification, Received, Settings, SharePhone, TextItem, Transfer } from './lib/api';
 import { detectLang, translate, type Lang, type T } from './i18n';
 
 export type Route =
-  | { kind: 'connect'; tab?: 'usb' | 'wifi' }
-  | { kind: 'device'; serial: string }
+  | { kind: 'home' }
+  | { kind: 'connect'; tab?: 'usb' | 'wifi' | 'browser' }
+  | { kind: 'device'; serial: string; tab?: 'files' | 'gallery' | 'apps' | 'notifs' | 'text'; start?: boolean }
   | { kind: 'share' }
   | { kind: 'settings' };
 
@@ -33,6 +34,15 @@ interface State {
   fullscreen: boolean;
   /** Drop target under a file being dragged in from Explorer. */
   dragOver: string | null;
+  /** Köprü itself is dragging files out (ignore them coming back in). */
+  selfDrag: boolean;
+  /** Phones whose screen is open in a separate window. */
+  poppedOut: string[];
+  notifications: PhoneNotification[];
+  /** App names per phone (package -> name), for notifications. */
+  appNames: Record<string, Record<string, string>>;
+  /** When each transfer ("t<id>") or received file ("r<id>") first appeared. */
+  seenAt: Record<string, number>;
 
   setInfo: (i: AppInfo) => void;
   setSettings: (s: Settings) => void;
@@ -52,6 +62,10 @@ interface State {
   addPhoneClip: (text: string) => void;
   setFullscreen: (v: boolean) => void;
   setDragOver: (id: string | null) => void;
+  setSelfDrag: (v: boolean) => void;
+  setPoppedOut: (serial: string, open: boolean) => void;
+  setNotifications: (n: PhoneNotification[]) => void;
+  setAppNames: (serial: string, names: Record<string, string>) => void;
 }
 
 let toastId = 0;
@@ -61,7 +75,7 @@ export const useStore = create<State>((set, get) => ({
   settings: null,
   lang: detectLang(),
   devices: [],
-  route: { kind: 'connect' },
+  route: { kind: 'home' },
   lastDevice: null,
   transfers: {},
   toasts: [],
@@ -72,13 +86,22 @@ export const useStore = create<State>((set, get) => ({
   phoneClips: [],
   fullscreen: false,
   dragOver: null,
+  selfDrag: false,
+  poppedOut: [],
+  notifications: [],
+  appNames: {},
+  seenAt: {},
 
   setInfo: (info) => set({ info }),
   setSettings: (settings) =>
     set({ settings, lang: settings.lang === 'tr' || settings.lang === 'en' ? settings.lang : detectLang() }),
   setDevices: (devices) => set({ devices }),
   go: (route) => set({ route, ...(route.kind === 'device' ? { lastDevice: route.serial } : {}) }),
-  upsertTransfer: (t) => set({ transfers: { ...get().transfers, [t.id]: t } }),
+  upsertTransfer: (t) => {
+    const key = `t${t.id}`;
+    const seenAt = key in get().seenAt ? get().seenAt : { ...get().seenAt, [key]: Date.now() };
+    set({ transfers: { ...get().transfers, [t.id]: t }, seenAt });
+  },
   dismissTransfer: (id) => {
     const next = { ...get().transfers };
     delete next[id];
@@ -95,7 +118,11 @@ export const useStore = create<State>((set, get) => ({
   setSharePhones: (sharePhones) => set({ sharePhones }),
   addShareRequest: (p) => set({ shareRequests: [...get().shareRequests.filter((r) => r.id !== p.id), p] }),
   dropShareRequest: (id) => set({ shareRequests: get().shareRequests.filter((r) => r.id !== id) }),
-  upsertReceived: (r) => set({ received: { ...get().received, [r.id]: r } }),
+  upsertReceived: (r) => {
+    const key = `r${r.id}`;
+    const seenAt = key in get().seenAt ? get().seenAt : { ...get().seenAt, [key]: Date.now() };
+    set({ received: { ...get().received, [r.id]: r }, seenAt });
+  },
   setTexts: (texts) => set({ texts }),
   addText: (t) => set({ texts: [t, ...get().texts.filter((x) => x.id !== t.id)].slice(0, 100) }),
   addPhoneClip: (text) => {
@@ -106,6 +133,13 @@ export const useStore = create<State>((set, get) => ({
   setDragOver: (dragOver) => {
     if (get().dragOver !== dragOver) set({ dragOver });
   },
+  setSelfDrag: (selfDrag) => set({ selfDrag }),
+  setPoppedOut: (serial, open) => {
+    const rest = get().poppedOut.filter((s) => s !== serial);
+    set({ poppedOut: open ? [...rest, serial] : rest });
+  },
+  setNotifications: (notifications) => set({ notifications }),
+  setAppNames: (serial, names) => set({ appNames: { ...get().appNames, [serial]: names } }),
 }));
 
 export function useT(): T {

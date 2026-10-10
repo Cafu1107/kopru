@@ -27,6 +27,7 @@ import {
 import { api, type Device, type FileItem } from '../lib/api';
 import { bytes, dateTime, fileKind, joinPath, parentDir, previewable, type FileKind } from '../lib/format';
 import { useDropTarget } from '../lib/drop';
+import { beginDragOut } from '../lib/dragout';
 import { errorText } from '../i18n';
 import { useStore, useT } from '../store';
 import { Confirm, Empty, Prompt } from './kit';
@@ -315,6 +316,13 @@ export function FilesPanel({ device }: { device: Device }) {
           <div
             key={item.path}
             className={`frow${selected.has(item.path) ? ' sel' : ''}`}
+            onPointerDown={(e) =>
+              beginDragOut(e, serial, () => {
+                // Dragging a selected row takes the whole selection along.
+                const list = selected.has(item.path) ? visible.filter((v) => selected.has(v.path)) : [item];
+                return { paths: list.map((v) => v.path), size: list.reduce((n, v) => n + (v.dir ? 0 : v.size), 0) };
+              })
+            }
             onClick={(e) => click(e, i)}
             onDoubleClick={() => void openItem(item)}
             title={item.name}

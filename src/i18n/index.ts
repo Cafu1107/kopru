@@ -39,6 +39,9 @@ export function errorText(t: T, e: unknown): string {
     [/^NO_WIFI/, 'err.noWifi'],
     [/^MDNS_UNAVAILABLE/, 'wifi.mdns'],
     [/^RECORDING_UNSUPPORTED/, 'err.recording'],
+    [/^CAMERA_UNSUPPORTED/, 'camera.unsupported'],
+    [/^UNINSTALL_FAILED/, 'err.uninstall'],
+    [/^NOT_LAUNCHABLE/, 'err.notLaunchable'],
     [/failed to connect|cannot connect|Connection refused|failed to authenticate/i, 'err.connect'],
     [/Failed: |pairing|Unable to start pairing|protocol fault/i, 'err.pair'],
   ];

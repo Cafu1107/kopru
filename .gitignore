@@ -8,3 +8,8 @@ src-tauri/resources/tools/
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
+
+# Design tool working files
+.impeccable/surfaces/
+.impeccable/review/
+.impeccable/mocks/

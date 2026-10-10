@@ -4,6 +4,7 @@ import { api, thumbUrl, type Device, type MediaItem } from '../lib/api';
 import { bytes, monthLabel, previewable } from '../lib/format';
 import { errorText } from '../i18n';
 import { useStore, useT } from '../store';
+import { beginDragOut, type DragSource } from '../lib/dragout';
 import { Empty } from './kit';
 import { Viewer } from './Viewer';
 
@@ -16,6 +17,7 @@ function Tile({
   selecting,
   onOpen,
   onToggle,
+  dragSource,
 }: {
   serial: string;
   item: MediaItem;
@@ -23,12 +25,14 @@ function Tile({
   selecting: boolean;
   onOpen: () => void;
   onToggle: () => void;
+  dragSource: () => DragSource;
 }) {
   const [state, setState] = useState<'loading' | 'ok' | 'none'>(item.kind === 'video' || !previewable(item.name) ? 'none' : 'loading');
   const lang = useStore((s) => s.lang);
   return (
     <button
       className={`tile${selected ? ' sel' : ''}`}
+      onPointerDown={(e) => beginDragOut(e, serial, dragSource)}
       onClick={selecting ? onToggle : onOpen}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -39,6 +43,7 @@ function Tile({
       {state !== 'none' && (
         <img
           src={thumbUrl(serial, item)}
+          draggable={false}
           loading="lazy"
           decoding="async"
           alt=""
@@ -166,7 +171,7 @@ export function GalleryPanel({ device }: { device: Device }) {
             </option>
           ))}
         </select>
-        <span className="faint" style={{ fontSize: 12.5, marginLeft: 4 }}>
+        <span className="faint gallery-count" style={{ fontSize: 12.5, marginLeft: 4 }}>
           {items && t('gallery.count', { n: filtered.length.toLocaleString(lang) })}
         </span>
         <span className="spacer" />
@@ -216,6 +221,10 @@ export function GalleryPanel({ device }: { device: Device }) {
                   selecting={selecting}
                   onOpen={() => open(index)}
                   onToggle={() => toggle(item.path)}
+                  dragSource={() => {
+                    const list = selected.has(item.path) ? (items ?? []).filter((i) => selected.has(i.path)) : [item];
+                    return { paths: list.map((i) => i.path), size: list.reduce((n, i) => n + i.size, 0) };
+                  }}
                 />
               ))}
             </div>

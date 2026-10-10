@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as P from './mirror/protocol';
 import { codecString, escapeRbsp, lowLatencyConfig, nalUnits, processSps, spsInfo, unescapeRbsp } from './mirror/h264';
@@ -204,6 +205,19 @@ describe('i18n', () => {
 
   it('uses no em or en dashes in UI text', () => {
     for (const v of [...Object.values(tr), ...Object.values(en)]) expect(v).not.toMatch(/[\u2013\u2014]/);
+  });
+
+  it('keeps the phone page copy complete in both languages', () => {
+    const js = readFileSync('src-tauri/phone/app.js', 'utf8');
+    const block = (lang: string) => js.split(`    ${lang}: {`)[1].split('\n    },')[0];
+    const keys = (b: string) => [...b.matchAll(/^ {6}(\w+):/gm)].map((m) => m[1]).sort();
+    const trKeys = keys(block('tr'));
+    expect(trKeys.length).toBeGreaterThan(30);
+    expect(keys(block('en'))).toEqual(trKeys);
+    for (const k of [...js.matchAll(/\bT\.(\w+)/g)].map((m) => m[1])) expect(trKeys, k).toContain(k);
+    const html = readFileSync('src-tauri/phone/index.html', 'utf8');
+    for (const k of [...html.matchAll(/data-t[pl]?="(\w+)"/g)].map((m) => m[1])) expect(trKeys, k).toContain(k);
+    expect(js + html).not.toMatch(/[–—]/);
   });
 
   it('fills placeholders and maps backend errors', () => {

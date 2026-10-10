@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { renderSVG } from 'uqr';
 import { useT } from '../store';
 
-export function Logo({ size = 30 }: { size?: number }) {
+export function Logo({ size = 30, className = 'brand-mark' }: { size?: number; className?: string }) {
   return (
-    <svg className="brand-mark" width={size} height={size} viewBox="0 0 1024 1024" aria-hidden>
+    <svg className={className} width={size} height={size} viewBox="0 0 1024 1024" aria-hidden>
       <rect width="1024" height="1024" rx="232" fill="#1A1512" />
       <path d="M206 648 C 330 318, 694 318, 818 648" fill="none" stroke="#FF5B1F" strokeWidth="86" strokeLinecap="round" />
       <path d="M372 482 V626 M512 412 V626 M652 482 V626" stroke="#FF5B1F" strokeWidth="38" strokeLinecap="round" />

@@ -22,8 +22,6 @@ use crate::clipboard::ClipboardSync;
 use crate::device::Caps;
 use crate::tools::{Tools, SCRCPY_VERSION};
 
-const SERVER_PATH: &str = "/data/local/tmp/kopru-server.jar";
-
 const CODEC_H264: u32 = 0x6832_3634;
 const CODEC_OPUS: u32 = 0x6f70_7573;
 const CODEC_RAW: u32 = 0x0072_6177;
@@ -39,8 +37,8 @@ pub const MSG_VIDEO: u8 = 2;
 pub const MSG_AUDIO: u8 = 3;
 
 /// Control message types the UI may send (see scrcpy app/src/control_msg.h).
-/// UHID and camera messages are not used by Köprü.
-const ALLOWED_CONTROL: [u8; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 17, 22];
+/// UHID messages are not used by Köprü.
+const ALLOWED_CONTROL: [u8; 18] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 20, 22];
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,6 +54,9 @@ pub struct MirrorOptions {
     /// "opus" or "raw"
     pub audio_codec: String,
     pub stay_awake: bool,
+    /// Show a camera instead of the screen: "back" or "front" (Android 12+).
+    #[serde(default)]
+    pub camera: Option<String>,
 }
 
 fn yes() -> bool {
@@ -72,6 +73,7 @@ impl MirrorOptions {
             audio: false,
             audio_codec: String::new(),
             stay_awake: false,
+            camera: None,
         }
     }
 }
@@ -180,7 +182,14 @@ async fn read_exact_or_cancel<R: AsyncRead + Unpin>(
     }
 }
 
-async fn push_server(tools: &Tools, serial: &str, caps: Caps) -> Result<(), String> {
+/// Each server run gets its own copy: scrcpy deletes its file when it exits,
+/// which must not pull the rug from under another session.
+pub(crate) async fn push_server(
+    tools: &Tools,
+    serial: &str,
+    caps: Caps,
+    path: &str,
+) -> Result<(), String> {
     let bytes = tokio::fs::read(&tools.scrcpy_server)
         .await
         .map_err(|e| format!("scrcpy-server: {e}"))?;
@@ -188,16 +197,9 @@ async fn push_server(tools: &Tools, serial: &str, caps: Caps) -> Result<(), Stri
         .await
         .map_err(|e| e.to_string())?;
     let mut r = &bytes[..];
-    s.send(
-        SERVER_PATH,
-        0o644,
-        0,
-        &mut r,
-        |_| {},
-        &CancellationToken::new(),
-    )
-    .await
-    .map_err(|e| e.to_string())?;
+    s.send(path, 0o644, 0, &mut r, |_| {}, &CancellationToken::new())
+        .await
+        .map_err(|e| e.to_string())?;
     s.quit().await;
     Ok(())
 }
@@ -228,18 +230,23 @@ pub async fn start(
     caps: Caps,
     opts: MirrorOptions,
 ) -> Result<MirrorInfo, String> {
-    push_server(tools, serial, caps).await?;
-
     let scid = format!("{:08x}", random_scid());
+    let server_path = format!("/data/local/tmp/kopru-{scid}.jar");
+    push_server(tools, serial, caps, &server_path).await?;
+
     let video_on = opts.video;
-    let audio = video_on && opts.audio && caps.sdk >= 30;
+    let camera = opts.camera.as_deref().filter(|_| video_on);
+    if camera.is_some() && caps.sdk < 31 {
+        return Err("CAMERA_UNSUPPORTED".into());
+    }
+    let audio = video_on && camera.is_none() && opts.audio && caps.sdk >= 30;
     let audio_codec = if opts.audio_codec == "raw" {
         "raw"
     } else {
         "opus"
     };
     let mut cmd = format!(
-        "CLASSPATH={SERVER_PATH} app_process / com.genymobile.scrcpy.Server {SCRCPY_VERSION} \
+        "CLASSPATH={server_path} app_process / com.genymobile.scrcpy.Server {SCRCPY_VERSION} \
          scid={scid} log_level=info tunnel_forward=true control=true power_off_on_close=false"
     );
     if video_on {
@@ -253,10 +260,14 @@ pub async fn start(
     } else {
         cmd.push_str(" video=false audio=false clipboard_autosync=true");
     }
+    if let Some(facing) = camera {
+        let facing = if facing == "front" { "front" } else { "back" };
+        cmd.push_str(&format!(" video_source=camera camera_facing={facing}"));
+    }
     if video_on && opts.max_size > 0 {
         cmd.push_str(&format!(" max_size={}", opts.max_size.clamp(480, 4096)));
     }
-    if video_on && opts.stay_awake {
+    if video_on && camera.is_none() && opts.stay_awake {
         cmd.push_str(" stay_awake=true");
     }
 

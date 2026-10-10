@@ -201,6 +201,7 @@ async fn mirror_streams_video_and_accepts_input() {
             audio: true,
             audio_codec: "opus".into(),
             stay_awake: false,
+            camera: None,
         },
     )
     .await
@@ -334,5 +335,118 @@ async fn control_session_clipboard_roundtrip() {
     let got = got.expect("clipboard message");
     let v: serde_json::Value = serde_json::from_str(&got).unwrap();
     assert_eq!(v["text"], text);
+    session.cancel.cancel();
+}
+
+#[tokio::test]
+#[ignore]
+async fn lists_apps_with_names() {
+    let serial = serial();
+    let caps = caps(&serial).await;
+    let apps = crate::apps::list(&tools(), &serial, caps).await.unwrap();
+    println!(
+        "{} apps, e.g. {:?}",
+        apps.len(),
+        apps.iter()
+            .take(3)
+            .map(|a| (&a.name, &a.package, a.size))
+            .collect::<Vec<_>>()
+    );
+    let chrome = apps
+        .iter()
+        .find(|a| a.package == "com.android.chrome")
+        .expect("chrome listed");
+    assert_eq!(chrome.name, "Chrome");
+    assert!(chrome.launchable && chrome.system);
+    assert!(chrome.size > 0, "size read from the APK");
+    let paths = crate::apps::apk_paths(&serial, caps, "com.android.chrome")
+        .await
+        .unwrap();
+    assert!(paths[0].ends_with(".apk"));
+}
+
+#[tokio::test]
+#[ignore]
+async fn reads_real_notifications() {
+    let serial = serial();
+    let caps = caps(&serial).await;
+    let _ = adb::shell(
+        &serial,
+        "cmd notification post -S bigtext -t 'Köprü testi' kopru_n 'Bildirim içeriği ğüş'",
+        caps.shell_v2,
+    )
+    .await
+    .unwrap();
+    let out = adb::shell(
+        &serial,
+        "dumpsys notification --noredact | sed -n '/Notification List:/,/Snoozed notifications:/p'",
+        caps.shell_v2,
+    )
+    .await
+    .unwrap();
+    let list = crate::notify::parse(&serial, &out.stdout);
+    let n = list
+        .iter()
+        .find(|n| n.title == "Köprü testi")
+        .expect("posted notification found");
+    assert_eq!(n.text, "Bildirim içeriği ğüş");
+    assert_eq!(n.package, "com.android.shell");
+    assert!(n.when > 1_700_000_000_000);
+    let _ = adb::shell(
+        &serial,
+        "cmd notification cancel kopru_n 2020",
+        caps.shell_v2,
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn camera_session_streams() {
+    let serial = serial();
+    let caps = caps(&serial).await;
+    let mirrors = Arc::new(Mirrors::default());
+    let info = mirror::start(
+        |_| {},
+        &tools(),
+        mirrors.clone(),
+        Arc::new(ClipboardSync::new(false)),
+        &serial,
+        caps,
+        MirrorOptions {
+            video: true,
+            max_size: 1280,
+            bit_rate: 4_000_000,
+            max_fps: 30,
+            audio: false,
+            audio_codec: "opus".into(),
+            stay_awake: false,
+            camera: Some("back".into()),
+        },
+    )
+    .await
+    .expect("camera starts");
+    let session = mirrors.get(&info.id).unwrap();
+    let mut rx = session.out_rx.lock().await.take().unwrap();
+    let (mut size, mut key) = (None, false);
+    for _ in 0..40 {
+        match next_out(&mut rx, 5).await {
+            Some(Out::Bin(b)) if b[0] == mirror::MSG_VIDEO_SESSION => {
+                size = Some((
+                    u32::from_be_bytes(b[1..5].try_into().unwrap()),
+                    u32::from_be_bytes(b[5..9].try_into().unwrap()),
+                ));
+            }
+            Some(Out::Bin(b)) if b[0] == mirror::MSG_VIDEO && b[1] & 2 != 0 => {
+                key = true;
+                break;
+            }
+            Some(Out::Text(t)) => println!("text {t}"),
+            Some(_) => {}
+            None => break,
+        }
+    }
+    println!("camera size {size:?}");
+    assert!(size.is_some() && key, "camera picture arrives");
     session.cancel.cancel();
 }

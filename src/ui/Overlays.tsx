@@ -20,7 +20,7 @@ function TransferCard({ tr }: { tr: Transfer }) {
         ? t('tr.cancelled')
         : tr.state === 'error'
           ? t('tr.error')
-          : t(`tr.${tr.kind}`);
+          : t(tr.kind === 'drag' ? 'tr.open' : `tr.${tr.kind}`);
   const label = /^\d+ items$/.test(tr.label) ? t('tr.items', { n: tr.label.split(' ')[0] }) : tr.label;
   return (
     <div className="tcard">
@@ -64,7 +64,7 @@ function TransferCard({ tr }: { tr: Transfer }) {
       </div>
       {running && (
         <div className={`progress${tr.total ? '' : ' indeterminate'}`}>
-          <div style={{ width: `${pct}%` }} />
+          <div style={{ transform: `scaleX(${pct / 100})` }} />
         </div>
       )}
       {tr.state === 'done' && tr.kind === 'pull' && tr.outputs.length > 0 && (
@@ -89,7 +89,7 @@ export function TransferDock() {
   const transfers = useStore((s) => s.transfers);
   // Temporary copies for previews are not worth a card unless they fail.
   const list = Object.values(transfers)
-    .filter((tr) => tr.kind !== 'open' || tr.state === 'error')
+    .filter((tr) => (tr.kind !== 'open' && tr.kind !== 'drag') || tr.state === 'error')
     .sort((a, b) => b.id - a.id)
     .slice(0, 4);
   if (!list.length) return null;

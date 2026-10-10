@@ -1,29 +1,69 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import {
-  ArrowSquareOut,
   ArrowsClockwise,
-  CheckCircle,
   Copy,
   DeviceMobile,
   DownloadSimple,
   FolderOpen,
+  Globe,
   Info,
   PaperPlaneTilt,
+  QrCode,
   Trash,
   UploadSimple,
   WarningCircle,
   X,
 } from '@phosphor-icons/react';
-import { api, type Offer, type ShareInfo } from '../lib/api';
+import { api, receivedUrl, type Offer, type Received, type ShareInfo } from '../lib/api';
 import { bytes, dateTime, fileKind } from '../lib/format';
 import { useDropTarget } from '../lib/drop';
 import { errorText } from '../i18n';
 import { useStore, useT } from '../store';
 import { Qr } from './kit';
+import { DeviceObject } from './Phone';
 import { KindIcon } from './FilesPanel';
 import { copyText } from './TextPanel';
+
+function ReceivedTile({ r }: { r: Received }) {
+  const lang = useStore((s) => s.lang);
+  const t = useT();
+  const [broken, setBroken] = useState(false);
+  const image = fileKind(r.name) === 'image' && r.state === 'done' && !broken;
+  return (
+    <button
+      className={`recv${image ? '' : ' file'}`}
+      title={r.name}
+      onClick={() => r.state === 'done' && void api.openPath(r.path)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        if (r.state === 'done') void api.reveal(r.path);
+      }}
+    >
+      {image ? (
+        <img src={receivedUrl(r.path)} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} />
+      ) : (
+        <div className="recv-file">
+          {r.state === 'error' ? <WarningCircle size={28} color="var(--bad)" /> : <KindIcon kind={fileKind(r.name)} size={20} />}
+        </div>
+      )}
+      {r.state === 'running' ? (
+        <div className={`progress${r.size ? '' : ' indeterminate'}`}>
+          <div style={{ transform: `scaleX(${r.size ? r.done / r.size : 0.3})` }} />
+        </div>
+      ) : (
+        <div className="recv-cap">
+          <b>{r.name}</b>
+          <span>
+            {r.phoneName} · {bytes(r.size || r.done, lang)}
+            {r.state === 'error' && ` · ${t('tr.error')}`}
+          </span>
+        </div>
+      )}
+    </button>
+  );
+}
 
 export function SharePage() {
   const t = useT();
@@ -31,6 +71,7 @@ export function SharePage() {
   const toast = useStore((s) => s.toast);
   const phones = useStore((s) => s.sharePhones);
   const received = useStore((s) => s.received);
+  const seenAt = useStore((s) => s.seenAt);
   const texts = useStore((s) => s.texts);
   const setTexts = useStore((s) => s.setTexts);
   const addText = useStore((s) => s.addText);
@@ -40,6 +81,8 @@ export function SharePage() {
   const [urlIndex, setUrlIndex] = useState(0);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [msg, setMsg] = useState('');
+  const [showQr, setShowQr] = useState(false);
+  const bubblesRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const un = listen<Offer[]>('share-offers', (e) => setOffers(e.payload));
@@ -53,14 +96,20 @@ export function SharePage() {
     void api.shareTexts().then(setTexts);
   }, [setTexts]);
 
+  useEffect(() => {
+    bubblesRef.current?.scrollTo({ top: bubblesRef.current.scrollHeight });
+  }, [texts.length]);
+
   const offer = async (paths: string[]) => {
     if (paths.length) setOffers(await api.shareOffer(paths));
   };
   useDropTarget('share', (p) => void offer(p));
 
-  const code = share?.pairUrl?.split('#')[1] ?? '';
-  const url = share?.urls[urlIndex] ? `${share.urls[urlIndex]}#${code}` : '';
-  const items = Object.values(received).reverse();
+  const code = share?.code ?? '';
+  const base = share?.urls[urlIndex] ?? '';
+  const url = base ? `${base}#k=${code}` : '';
+  const items = Object.values(received).sort((a, b) => (seenAt[`r${b.id}`] ?? 0) - (seenAt[`r${a.id}`] ?? 0));
+  const ordered = [...texts].reverse();
 
   const sendMsg = async () => {
     if (!msg.trim()) return;
@@ -72,10 +121,74 @@ export function SharePage() {
     }
   };
 
-  const phoneName = (id: string) => (id === 'pc' ? t('share.fromPc') : (phones.find((p) => p.id === id)?.name ?? id));
+  const approved = phones.filter((p) => p.approved);
+  const pending = phones.filter((p) => !p.approved);
+  // The stage shows the connected phones; with none yet, the QR code is the subject.
+  const qrOnStage = approved.length === 0 || showQr;
+
+  const phoneName = (id: string) => (id === 'pc' ? (info?.pcName ?? t('share.fromPc')) : (phones.find((p) => p.id === id)?.name ?? id));
+
+  const qrPlate = (
+    <div className="qr-stage">
+      <div className="pedestal">
+        {share?.error ? (
+          <div className="notice bad">
+            <WarningCircle size={17} />
+            {t('share.notRunning', { error: share.error })}
+          </div>
+        ) : url ? (
+          <Qr text={url} />
+        ) : share ? (
+          <div className="notice warn">
+            <WarningCircle size={17} />
+            {t('share.noNetwork')}
+          </div>
+        ) : (
+          <div className="qr skeleton" />
+        )}
+      </div>
+      {url && (
+        <div className="qr-code">
+          <span className="code-big" title={t('share.codeHint')}>
+            {code}
+          </span>
+          <span className="url-line">{base.replace(/^http:\/\//, '').replace(/\/$/, '')}</span>
+        </div>
+      )}
+      <ol className="mini-steps">
+        <li>{t('share.step1')}</li>
+        <li>{t('share.step2')}</li>
+        <li>{t('share.step3')}</li>
+      </ol>
+      <div className="row qr-actions">
+        {share && share.urls.length > 1 && (
+          <select className="select" style={{ height: 32, fontSize: 12.5, width: 'auto' }} value={urlIndex} onChange={(e) => setUrlIndex(Number(e.target.value))}>
+            {share.urls.map((u, i) => (
+              <option key={u} value={i}>
+                {u.replace(/^http:\/\//, '').replace(/\/$/, '')}
+              </option>
+            ))}
+          </select>
+        )}
+        <button className="btn sm ghost" disabled={!url} onClick={async () => (await copyText(url)) && toast('ok', t('common.copied'))}>
+          <Copy size={15} />
+          {t('share.copyLink')}
+        </button>
+        <button className="btn sm ghost" title={t('share.newCodeHint')} onClick={async () => setShare(await api.shareNewCode())}>
+          <ArrowsClockwise size={15} />
+          {t('share.newCode')}
+        </button>
+        {approved.length > 0 && (
+          <button className="btn sm" onClick={() => setShowQr(false)}>
+            {t('share.backToPhones')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
   return (
-    <div className="page">
+    <div className="share" data-drop="share">
       <div className="page-head">
         <div>
           <h1>{t('share.title')}</h1>
@@ -83,164 +196,106 @@ export function SharePage() {
         </div>
       </div>
 
-      <div className="share-grid">
-        <div className="share-col">
-          <section className="card card-pad" style={{ display: 'grid', gap: 16, justifyItems: 'center' }}>
-            <h2 style={{ justifySelf: 'start' }}>{t('share.scan')}</h2>
-            {share?.error ? (
-              <div className="notice bad">
-                <WarningCircle size={17} />
-                {t('share.notRunning', { error: share.error })}
-              </div>
-            ) : url ? (
-              <Qr text={url} />
-            ) : share ? (
-              <div className="notice warn">
-                <WarningCircle size={17} />
-                {t('share.noNetwork')}
-              </div>
-            ) : (
-              <div className="qr" />
-            )}
-            <ol className="steps" style={{ justifySelf: 'stretch' }}>
-              <li>{t('share.step1')}</li>
-              <li>{t('share.step2')}</li>
-              <li>{t('share.step3')}</li>
-            </ol>
-            {share && share.urls.length > 0 && (
-              <div style={{ justifySelf: 'stretch', display: 'grid', gap: 8 }}>
-                <span className="faint" style={{ fontSize: 12.5 }}>
-                  {t('share.orOpen')}
-                </span>
-                <div className="url-box">
-                  <span>{share.urls[urlIndex].replace(/\/$/, '')}</span>
-                  <span className="pair-code" title={t('share.codeHint')}>
-                    {share.code}
-                  </span>
-                  <button className="icon-btn" style={{ width: 28, height: 28 }} title={t('share.copyLink')} onClick={async () => (await copyText(url)) && toast('ok', t('common.copied'))}>
-                    <Copy size={15} />
-                  </button>
+      <section className="share-stage">
+        {pending.length > 0 && (
+          <div className="list share-pending">
+            {pending.map((p) => (
+              <div key={p.id} className="list-row pending">
+                <DeviceMobile size={20} />
+                <div className="list-main">
+                  <div className="list-title">{p.name}</div>
+                  <div className="list-sub">{t('share.pending')}</div>
                 </div>
-                <div className="row">
-                  {share.urls.length > 1 && (
-                    <select className="select" style={{ height: 30, fontSize: 13 }} value={urlIndex} onChange={(e) => setUrlIndex(Number(e.target.value))}>
-                      {share.urls.map((u, i) => (
-                        <option key={u} value={i}>
-                          {u.replace(/^http:\/\//, '').replace(/\/$/, '')}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <span className="spacer" />
-                  <button className="btn sm ghost" title={t('share.newCodeHint')} onClick={async () => setShare(await api.shareNewCode())}>
-                    <ArrowsClockwise size={15} />
-                    {t('share.newCode')}
-                  </button>
-                </div>
-              </div>
-            )}
-            <div className="notice" style={{ justifySelf: 'stretch' }}>
-              <Info size={16} />
-              <span>{t('share.firewall')}</span>
-            </div>
-          </section>
-
-          <section className="card card-pad" style={{ display: 'grid', gap: 10 }}>
-            <h2>{t('share.phones')}</h2>
-            {phones.length === 0 && <span className="faint" style={{ fontSize: 13 }}>{t('share.noPhones')}</span>}
-            <div className="list">
-              {phones.map((p) => (
-                <div key={p.id} className={`list-row${p.approved ? '' : ' pending'}`}>
-                  <div className="nav-icon">
-                    <DeviceMobile size={18} />
-                  </div>
-                  <div className="list-main">
-                    <div className="list-title">{p.name}</div>
-                    <div className="list-sub">
-                      <span className={`dot${p.approved && p.online ? ' ok' : !p.approved ? ' warn' : ''}`} />
-                      {!p.approved ? t('share.pending') : p.online ? t('share.online') : t('share.offlineState')}
-                      <span className="mono">{p.ip}</span>
-                    </div>
-                  </div>
-                  {p.approved ? (
-                    <button className="btn sm ghost" onClick={() => void api.shareForget(p.id)}>
-                      {t('share.remove')}
-                    </button>
-                  ) : (
-                    <>
-                      <button className="btn sm ghost" onClick={() => void api.shareDecide(p.id, false)}>
-                        {t('share.deny')}
-                      </button>
-                      <button className="btn sm primary" onClick={() => void api.shareDecide(p.id, true)}>
-                        {t('share.allow')}
-                      </button>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <div className="share-col">
-          <section className="card card-pad" style={{ display: 'grid', gap: 12 }}>
-            <div className="row">
-              <h2 style={{ flex: 1 }}>{t('share.received')}</h2>
-              {info && (
-                <button className="btn sm ghost" onClick={() => void api.openPath(useStore.getState().info?.saveDir ?? info.saveDir).catch(() => {})}>
-                  <FolderOpen size={16} />
-                  {t('share.openFolder')}
+                <button className="btn sm ghost" onClick={() => void api.shareDecide(p.id, false)}>
+                  {t('share.deny')}
                 </button>
-              )}
-            </div>
-            {items.length === 0 && <span className="faint" style={{ fontSize: 13 }}>{t('share.receivedEmpty')}</span>}
-            <div className="list">
-              {items.map((r) => (
-                <div key={r.id} className="list-row">
-                  <KindIcon kind={fileKind(r.name)} />
-                  <div className="list-main">
-                    <div className="list-title">{r.name}</div>
-                    <div className="list-sub">
-                      {r.state === 'done' && <CheckCircle size={13} color="var(--ok)" weight="fill" />}
-                      {r.state === 'error' && <WarningCircle size={13} color="var(--bad)" weight="fill" />}
-                      {r.phoneName} · {r.state === 'running' && r.size ? `${bytes(r.done, lang)} / ${bytes(r.size, lang)}` : bytes(r.size || r.done, lang)}
-                    </div>
-                    {r.state === 'running' && (
-                      <div className={`progress${r.size ? '' : ' indeterminate'}`} style={{ marginTop: 6 }}>
-                        <div style={{ width: `${r.size ? Math.round((r.done / r.size) * 100) : 30}%` }} />
+                <button className="btn sm primary" onClick={() => void api.shareDecide(p.id, true)}>
+                  {t('share.allow')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {qrOnStage ? (
+          qrPlate
+        ) : (
+          <div className="share-phones">
+            <div className="share-phones-row">
+              {approved.map((p) => (
+                <div key={p.id} className={`share-phone${p.online ? '' : ' idle'}`}>
+                  <div className="pedestal">
+                    <DeviceObject width={p.online ? 118 : 92} title={p.name}>
+                      <div className="screen-state">
+                        <Globe size={28} weight="duotone" />
                       </div>
-                    )}
+                    </DeviceObject>
                   </div>
-                  {r.state === 'done' && (
-                    <>
-                      <button className="icon-btn" title={t('tr.openFile')} onClick={() => void api.openPath(r.path)}>
-                        <ArrowSquareOut size={17} />
-                      </button>
-                      <button className="icon-btn" title={t('tr.show')} onClick={() => void api.reveal(r.path)}>
-                        <FolderOpen size={17} />
-                      </button>
-                    </>
-                  )}
+                  <strong>{p.name}</strong>
+                  <span className="list-sub">
+                    <span className={`dot${p.online ? ' ok' : ''}`} />
+                    {p.online ? t('share.online') : t('share.offlineState')}
+                  </span>
+                  <button className="btn sm" title={t('share.remove')} onClick={() => void api.shareForget(p.id)}>
+                    <X size={14} />
+                    {t('share.remove')}
+                  </button>
                 </div>
               ))}
             </div>
-          </section>
+            <button className="btn sm" onClick={() => setShowQr(true)}>
+              <QrCode size={16} />
+              {t('share.addPhone')}
+            </button>
+          </div>
+        )}
 
-          <section className="card card-pad" style={{ display: 'grid', gap: 12 }} data-drop="share">
-            <h2>{t('share.send')}</h2>
-            <div className={`dropzone${dragOver === 'share' ? ' over' : ''}`}>
-              <UploadSimple size={26} color="var(--accent)" />
-              <span>{t('share.sendHint')}</span>
-              <button
-                className="btn sm"
-                onClick={async () => {
-                  const p = await openDialog({ multiple: true });
-                  if (p) await offer(Array.isArray(p) ? p : [p]);
-                }}
-              >
-                {t('share.choose')}
+        <div className="notice">
+          <Info size={16} />
+          <span>{t('share.firewall')}</span>
+        </div>
+      </section>
+
+      <div className="share-col glass">
+        <section className="share-sec">
+          <div className="box-head">
+            <h2>{t('share.received')}</h2>
+            {info && (
+              <button className="btn sm ghost" onClick={() => void api.openPath(info.saveDir).catch(() => {})}>
+                <FolderOpen size={16} />
+                {t('share.openFolder')}
               </button>
+            )}
+          </div>
+          {items.length === 0 ? (
+            <span className="faint" style={{ fontSize: 13 }}>{t('share.receivedEmpty')}</span>
+          ) : (
+            <div className="recv-grid">
+              {items.map((r) => (
+                <ReceivedTile key={r.id} r={r} />
+              ))}
             </div>
+          )}
+        </section>
+
+        <section className="share-sec">
+          <div className="box-head">
+            <h2>{t('share.send')}</h2>
+          </div>
+          <div className={`dropzone${dragOver === 'share' ? ' over' : ''}`}>
+            <UploadSimple size={26} color="var(--accent)" />
+            <span>{t('share.sendHint')}</span>
+            <button
+              className="btn sm"
+              onClick={async () => {
+                const p = await openDialog({ multiple: true });
+                if (p) await offer(Array.isArray(p) ? p : [p]);
+              }}
+            >
+              {t('share.choose')}
+            </button>
+          </div>
+          {offers.length > 0 && (
             <div className="list">
               {offers.map((o) => (
                 <div key={o.id} className="list-row">
@@ -258,53 +313,63 @@ export function SharePage() {
                 </div>
               ))}
             </div>
-          </section>
+          )}
+        </section>
 
-          <section className="card card-pad" style={{ display: 'grid', gap: 12 }}>
-            <div className="row">
-              <h2 style={{ flex: 1 }}>{t('share.messages')}</h2>
-              {texts.length > 0 && (
-                <button
-                  className="btn sm ghost"
-                  onClick={async () => {
-                    await api.shareClearTexts();
-                    setTexts([]);
-                  }}
-                >
-                  <Trash size={15} />
-                  {t('share.clear')}
-                </button>
-              )}
-            </div>
-            <form
-              className="row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void sendMsg();
-              }}
-            >
-              <input className="input" placeholder={t('share.msgPlaceholder')} value={msg} onChange={(e) => setMsg(e.target.value)} />
-              <button className="btn primary" type="submit" disabled={!msg.trim()}>
-                <PaperPlaneTilt size={16} weight="bold" />
-                {t('share.sendMsg')}
+        <section className="share-sec">
+          <div className="box-head">
+            <h2>{t('share.messages')}</h2>
+            {texts.length > 0 && (
+              <button
+                className="btn sm ghost"
+                onClick={async () => {
+                  await api.shareClearTexts();
+                  setTexts([]);
+                }}
+              >
+                <Trash size={15} />
+                {t('share.clear')}
               </button>
-            </form>
-            {texts.length === 0 && <span className="faint" style={{ fontSize: 13 }}>{t('share.msgEmpty')}</span>}
-            {texts.map((m) => (
-              <div key={m.id} className={`msg${m.from === 'pc' ? ' pc' : ''}`}>
-                <div className="msg-head">
-                  <strong style={{ color: 'var(--text-2)' }}>{phoneName(m.from)}</strong>
-                  <span>{dateTime(m.at / 1000, lang)}</span>
-                  <span className="spacer" />
-                  <button className="icon-btn" style={{ width: 26, height: 26 }} title={t('common.copy')} onClick={async () => (await copyText(m.text)) && toast('ok', t('common.copied'))}>
-                    <Copy size={14} />
-                  </button>
+            )}
+          </div>
+          {texts.length === 0 ? (
+            <span className="faint" style={{ fontSize: 13 }}>{t('share.msgEmpty')}</span>
+          ) : (
+            <div className="bubbles" ref={bubblesRef}>
+              {ordered.map((m) => (
+                <div key={m.id} className={`bubble${m.from === 'pc' ? ' pc' : ''}`}>
+                  <div className="bubble-head">
+                    <strong>{phoneName(m.from)}</strong>
+                    <span>{dateTime(m.at / 1000, lang)}</span>
+                    <span className="spacer" />
+                    <button
+                      className="icon-btn"
+                      style={{ width: 24, height: 24 }}
+                      title={t('common.copy')}
+                      onClick={async () => (await copyText(m.text)) && toast('ok', t('common.copied'))}
+                    >
+                      <Copy size={13} />
+                    </button>
+                  </div>
+                  <div className="clip-text">{m.text}</div>
                 </div>
-                <div className="clip-text">{m.text}</div>
-              </div>
-            ))}
-          </section>
-        </div>
+              ))}
+            </div>
+          )}
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendMsg();
+            }}
+          >
+            <input className="input" placeholder={t('share.msgPlaceholder')} value={msg} onChange={(e) => setMsg(e.target.value)} />
+            <button className="btn primary" type="submit" disabled={!msg.trim()}>
+              <PaperPlaneTilt size={16} weight="bold" />
+              {t('share.sendMsg')}
+            </button>
+          </form>
+        </section>
       </div>
     </div>
   );

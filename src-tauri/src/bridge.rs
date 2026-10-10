@@ -33,11 +33,17 @@ pub struct BridgeInfo {
     pub token: String,
 }
 
+/// Recent screen thumbnails per phone: when taken, JPEG bytes.
+type ScreenCache = Arc<Mutex<HashMap<String, (std::time::Instant, Vec<u8>)>>>;
+
 #[derive(Clone)]
 struct Ctx {
     app: Arc<AppState>,
     token: String,
     recordings: Arc<Mutex<HashMap<String, PathBuf>>>,
+    /// Recent screen thumbnails per phone (home page cards).
+    screens: ScreenCache,
+    screen_slots: Arc<tokio::sync::Semaphore>,
 }
 
 #[derive(Deserialize)]
@@ -95,6 +101,8 @@ pub async fn start(app: Arc<AppState>) -> Result<BridgeInfo, String> {
         app,
         token: token.clone(),
         recordings: Arc::default(),
+        screens: Arc::default(),
+        screen_slots: Arc::new(tokio::sync::Semaphore::new(2)),
     };
     let router = Router::new()
         .route("/mirror/{id}", get(mirror_ws))
@@ -102,6 +110,9 @@ pub async fn start(app: Arc<AppState>) -> Result<BridgeInfo, String> {
         .route("/file", get(file))
         .route("/local/{name}", get(local_file))
         .route("/rec", post(recording))
+        .route("/screen", get(screen))
+        .route("/snap", post(snap))
+        .route("/received", get(received))
         .layer(middleware::from_fn_with_state(ctx.clone(), auth))
         .with_state(ctx);
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
@@ -313,5 +324,108 @@ async fn recording(State(ctx): State<Ctx>, Query(q): Query<RecQ>, body: Body) ->
             None => StatusCode::NOT_FOUND.into_response(),
         },
         _ => StatusCode::BAD_REQUEST.into_response(),
+    }
+}
+
+// ---------------------------------------------------------------- screen thumbnails
+
+#[derive(Deserialize)]
+struct ScreenQ {
+    d: String,
+}
+
+/// A small, recent picture of the phone screen for the home page.
+async fn screen(State(ctx): State<Ctx>, Query(q): Query<ScreenQ>) -> Response {
+    let fresh = |ctx: &Ctx| {
+        ctx.screens
+            .lock()
+            .unwrap()
+            .get(&q.d)
+            .filter(|(t, _)| t.elapsed() < std::time::Duration::from_secs(6))
+            .map(|(_, b)| b.clone())
+    };
+    let jpeg = |b: Vec<u8>| {
+        (
+            [
+                (header::CONTENT_TYPE, "image/jpeg"),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            b,
+        )
+            .into_response()
+    };
+    if let Some(b) = fresh(&ctx) {
+        return jpeg(b);
+    }
+    if ctx.app.devices.caps(&q.d).await.is_err() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let _permit = ctx.screen_slots.acquire().await;
+    if let Some(b) = fresh(&ctx) {
+        return jpeg(b);
+    }
+    let Ok(png) = crate::adb::exec(&q.d, "screencap -p").await else {
+        return StatusCode::BAD_GATEWAY.into_response();
+    };
+    let made = tokio::task::spawn_blocking(move || {
+        let img = image::load_from_memory(&png).ok()?;
+        let small = img.thumbnail(420, 900).to_rgb8();
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80)
+            .encode_image(&small)
+            .ok()?;
+        Some(out.into_inner())
+    })
+    .await
+    .ok()
+    .flatten();
+    match made {
+        Some(b) => {
+            ctx.screens
+                .lock()
+                .unwrap()
+                .insert(q.d.clone(), (std::time::Instant::now(), b.clone()));
+            jpeg(b)
+        }
+        None => StatusCode::BAD_GATEWAY.into_response(),
+    }
+}
+
+/// Saves a photo taken from the phone camera view (PNG body).
+async fn snap(State(ctx): State<Ctx>, body: Body) -> Response {
+    let Ok(bytes) = axum::body::to_bytes(body, 64 << 20).await else {
+        return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+    };
+    if !bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let dir = ctx.app.pictures_dir();
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
+    }
+    let path = crate::files::free_local(&dir, &format!("Köprü kamera {}.png", crate::stamp()));
+    match std::fs::write(&path, &bytes) {
+        Ok(()) => path.to_string_lossy().into_owned().into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct ReceivedQ {
+    p: String,
+}
+
+/// A file a phone sent over Wi-Fi sharing (only inside the save folder).
+async fn received(State(ctx): State<Ctx>, Query(q): Query<ReceivedQ>, req: Request) -> Response {
+    let root = ctx.app.save_dir();
+    let (Ok(root), Ok(path)) = (root.canonicalize(), PathBuf::from(&q.p).canonicalize()) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if !path.starts_with(&root) || !path.is_file() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    match tower::ServiceExt::oneshot(ServeFile::new(path), req).await {
+        Ok(r) => r.map(Body::new),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
     }
 }

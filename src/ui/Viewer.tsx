@@ -133,7 +133,7 @@ export function Viewer({
             <div className="spinner lg" />
             <span>{t('viewer.loading')}</span>
             <div className="progress" style={{ width: '100%' }}>
-              <div style={{ width: `${Math.round(progress * 100)}%` }} />
+              <div style={{ transform: `scaleX(${progress})` }} />
             </div>
           </div>
         )}

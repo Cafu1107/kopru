@@ -17,12 +17,17 @@ function UsbGuide() {
   const ready = usb.find((d) => d.state === 'device');
   return (
     <div className="split">
-      <div className="card card-pad" style={{ display: 'grid', gap: 18 }}>
+      <div className="block" style={{ display: 'grid', gap: 18 }}>
         <ol className="steps">
-          <li>{t('connect.step.devOptions')}</li>
-          <li>{t('connect.step.usbDebug')}</li>
-          <li>{t('connect.step.plug')}</li>
-          <li>{t('connect.step.allow')}</li>
+          {[t('connect.step.devOptions'), t('connect.step.usbDebug'), t('connect.step.plug'), t('connect.step.allow')].map((text, i) => {
+            // Only the next decision stands out; finished steps step back.
+            const state = ready ? 'done' : waiting ? (i < 3 ? 'done' : 'now') : '';
+            return (
+              <li key={i} className={state}>
+                {text}
+              </li>
+            );
+          })}
         </ol>
         <span className="faint" style={{ fontSize: 12.5 }}>
           {t('connect.once')}
@@ -41,7 +46,7 @@ function UsbGuide() {
           </ul>
         </details>
       </div>
-      <div className="card card-pad" style={{ display: 'grid', gap: 14 }}>
+      <div className="block" style={{ display: 'grid', gap: 14 }}>
         {ready ? (
           <div className="status-box ok">
             <CheckCircle size={26} color="var(--ok)" weight="fill" />
@@ -187,7 +192,7 @@ function WifiGuide() {
       </div>
 
       {tab === 'qr' && (
-        <div className="card card-pad" style={{ display: 'flex', gap: 28, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="block" style={{ display: 'flex', gap: 28, alignItems: 'center', flexWrap: 'wrap' }}>
           {qr ? <Qr text={qr} /> : <div className="qr" />}
           <div style={{ flex: 1, minWidth: 260, display: 'grid', gap: 16 }}>
             <ol className="steps">
@@ -208,7 +213,7 @@ function WifiGuide() {
       )}
 
       {tab === 'code' && (
-        <div className="card card-pad" style={{ display: 'grid', gap: 14, maxWidth: 560 }}>
+        <div className="block" style={{ display: 'grid', gap: 14, maxWidth: 560 }}>
           <span className="muted">{t('wifi.codeHelp')}</span>
           <div className="row" style={{ alignItems: 'flex-end' }}>
             <div style={{ flex: 2 }}>
@@ -229,7 +234,7 @@ function WifiGuide() {
       )}
 
       {tab === 'address' && (
-        <div className="card card-pad" style={{ display: 'grid', gap: 14, maxWidth: 560 }}>
+        <div className="block" style={{ display: 'grid', gap: 14, maxWidth: 560 }}>
           <span className="muted">{t('wifi.addrHelp')}</span>
           <form
             className="row"
@@ -262,7 +267,7 @@ function WifiGuide() {
   );
 }
 
-export function ConnectPage({ initial }: { initial?: 'usb' | 'wifi' }) {
+export function ConnectPage({ initial }: { initial?: 'usb' | 'wifi' | 'browser' }) {
   const t = useT();
   const go = useStore((s) => s.go);
   const [method, setMethod] = useState<Method>(initial ?? 'usb');
@@ -283,7 +288,7 @@ export function ConnectPage({ initial }: { initial?: 'usb' | 'wifi' }) {
       </div>
       <div className="connect-grid">
         {methods.map((m) => (
-          <button key={m.id} className={`method${method === m.id ? ' active' : ''}`} onClick={() => setMethod(m.id)}>
+          <button key={m.id} className={`method glass${method === m.id ? ' active' : ''}`} onClick={() => setMethod(m.id)}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <div className="method-icon">{m.icon}</div>
               <span className={`tag${method === m.id ? ' accent' : ''}`}>{m.tag}</span>
@@ -296,7 +301,7 @@ export function ConnectPage({ initial }: { initial?: 'usb' | 'wifi' }) {
       {method === 'usb' && <UsbGuide />}
       {method === 'wifi' && <WifiGuide />}
       {method === 'browser' && (
-        <div className="card card-pad" style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
+        <div className="block" style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
           <div className="method-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
             <DeviceMobile size={22} />
           </div>

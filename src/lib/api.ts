@@ -32,6 +32,7 @@ export interface AppInfo {
 export type Quality = 'auto' | 'fast' | 'balanced' | 'sharp';
 
 export interface Settings {
+  version: number;
   lang: string;
   theme: 'system' | 'dark' | 'light';
   saveDir: string;
@@ -41,6 +42,8 @@ export interface Settings {
   stayAwake: boolean;
   sharePort: number;
   shareAutoAccept: boolean;
+  phoneNotifications: boolean;
+  notifyWindows: boolean;
   phones: { id: string; name: string; added: number }[];
   recentWifi: string[];
 }
@@ -65,7 +68,7 @@ export interface MediaItem {
 
 export interface Transfer {
   id: number;
-  kind: 'pull' | 'push' | 'open' | 'install';
+  kind: 'pull' | 'push' | 'open' | 'install' | 'drag';
   serial: string;
   label: string;
   total: number;
@@ -93,6 +96,26 @@ export interface MirrorOptions {
   audio: boolean;
   audioCodec: 'opus' | 'raw';
   stayAwake: boolean;
+  camera?: 'back' | 'front';
+}
+
+export interface AppItem {
+  package: string;
+  name: string;
+  system: boolean;
+  launchable: boolean;
+  size: number;
+  updated: number;
+  apk: string;
+}
+
+export interface PhoneNotification {
+  serial: string;
+  key: string;
+  package: string;
+  title: string;
+  text: string;
+  when: number;
 }
 
 export interface PairStatus {
@@ -159,6 +182,19 @@ export const thumbUrl = (serial: string, m: MediaItem) =>
 
 export const fileUrl = (serial: string, path: string) => bridgeUrl('/file', { d: serial, p: path });
 
+/** A recent small picture of a phone's screen (home cards). */
+export const screenUrl = (serial: string, n: number) => bridgeUrl('/screen', { d: serial, n });
+
+/** A file a phone sent over Wi-Fi sharing. */
+export const receivedUrl = (path: string) => bridgeUrl('/received', { p: path });
+
+/** Saves a PNG from the camera view; returns the saved path. */
+export async function saveSnap(png: Blob): Promise<string> {
+  const res = await fetch(bridgeUrl('/snap'), { method: 'POST', body: png });
+  if (!res.ok) throw new Error(await res.text());
+  return res.text();
+}
+
 export const api = {
   appInfo: () => invoke<AppInfo>('app_info'),
   settingsGet: () => invoke<Settings>('settings_get'),
@@ -188,6 +224,15 @@ export const api = {
   mirrorPaste: (id: string) => invoke<void>('mirror_paste', { id }),
   sendText: (serial: string, text: string, mode: 'paste' | 'clipboard' | 'share' | 'open') =>
     invoke<void>('send_text', { serial, text, mode }),
+  mirrorWindow: (serial: string, title: string) => invoke<void>('mirror_window', { serial, title }),
+  mirrorWindows: () => invoke<string[]>('mirror_windows'),
+  appsList: (serial: string) => invoke<AppItem[]>('apps_list', { serial }),
+  appAction: (serial: string, pkg: string, action: 'launch' | 'stop' | 'uninstall') =>
+    invoke<void>('app_action', { serial, package: pkg, action }),
+  appBackup: (serial: string, pkg: string, name: string) => invoke<number>('app_backup', { serial, package: pkg, name }),
+  phoneNotifications: () => invoke<PhoneNotification[]>('phone_notifications'),
+  dragPrepare: (serial: string, paths: string[]) =>
+    invoke<{ files: string[]; icon: string }>('drag_prepare', { serial, paths }),
 
   pairQrStart: () => invoke<string>('pair_qr_start'),
   pairCancel: () => invoke<void>('pair_cancel'),

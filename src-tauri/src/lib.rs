@@ -1,4 +1,5 @@
 mod adb;
+mod apps;
 mod bridge;
 mod clipboard;
 mod device;
@@ -6,6 +7,7 @@ mod device;
 mod device_tests;
 mod files;
 mod mirror;
+mod notify;
 mod pairing;
 mod settings;
 mod share;
@@ -20,7 +22,8 @@ use std::time::Duration;
 
 use rand::Rng;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tokio_util::sync::CancellationToken;
 
@@ -28,6 +31,7 @@ use bridge::BridgeInfo;
 use clipboard::ClipboardSync;
 use device::{Device, Devices};
 use mirror::{MirrorInfo, MirrorOptions, Mirrors};
+use notify::Notifications;
 use settings::Settings;
 use share::Share;
 use tools::Tools;
@@ -47,6 +51,7 @@ pub struct AppState {
     pub bridge: OnceLock<BridgeInfo>,
     pub owns_adb: AtomicBool,
     pub adb_error: Mutex<Option<String>>,
+    pub notifications: Arc<Notifications>,
     pair_cancel: Mutex<Option<CancellationToken>>,
 }
 
@@ -125,10 +130,13 @@ async fn settings_set(state: St<'_>, settings: Settings) -> Result<Settings, Str
     let (clip_on, port_changed) = {
         let mut s = state.settings.lock().unwrap();
         let port_changed = s.share_port != settings.share_port;
-        // Approved phones are managed by the share commands only.
+        // Approved phones are managed by the share commands only, the file
+        // version by settings.rs.
         let phones = std::mem::take(&mut s.phones);
+        let version = s.version;
         *s = settings;
         s.phones = phones;
+        s.version = version;
         s.save(&state.app)?;
         (s.clipboard_sync, port_changed)
     };
@@ -736,6 +744,173 @@ fn share_clear_texts(state: St<'_>) {
     state.share.clear_texts();
 }
 
+// ---------------------------------------------------------------- apps
+
+#[tauri::command]
+async fn apps_list(state: St<'_>, serial: String) -> Result<Vec<apps::AppItem>, String> {
+    let caps = state.devices.caps(&serial).await?;
+    apps::list(&state.tools, &serial, caps).await
+}
+
+#[tauri::command]
+async fn app_action(
+    state: St<'_>,
+    serial: String,
+    package: String,
+    action: String,
+) -> Result<(), String> {
+    let caps = state.devices.caps(&serial).await?;
+    match action.as_str() {
+        "launch" => apps::launch(&serial, caps, &package).await,
+        "stop" => apps::stop(&serial, caps, &package).await,
+        "uninstall" => apps::uninstall(&serial, caps, &package).await,
+        _ => Err("unknown action".into()),
+    }
+}
+
+/// Saves an app's APK file(s) into the save folder (APK subfolder).
+#[tauri::command]
+async fn app_backup(
+    state: St<'_>,
+    serial: String,
+    package: String,
+    name: String,
+) -> Result<u64, String> {
+    let caps = state.devices.caps(&serial).await?;
+    let paths = apps::apk_paths(&serial, caps, &package).await?;
+    let base = files::windows_name(&format!("{name} ({package})"));
+    let root = state.save_dir().join("APK");
+    let mut p = state.transfers.start(
+        &state.app,
+        "pull",
+        &serial,
+        name.clone(),
+        root.to_string_lossy().into_owned(),
+    );
+    let id = p.id();
+    tauri::async_runtime::spawn(async move {
+        let res = async {
+            if let [one] = paths.as_slice() {
+                let local = files::free_local(&root, &format!("{base}.apk"));
+                files::pull_one_to(&serial, caps, one, &local, &mut p).await?;
+                Ok(vec![local.to_string_lossy().into_owned()])
+            } else {
+                // Split APKs: keep them together in one folder.
+                let dir = files::free_local(&root, &base);
+                files::pull(&serial, caps, &paths, &dir, &mut p).await?;
+                Ok(vec![dir.to_string_lossy().into_owned()])
+            }
+        }
+        .await;
+        let _ = p.finish(res);
+    });
+    Ok(id)
+}
+
+// ---------------------------------------------------------------- notifications
+
+#[tauri::command]
+fn phone_notifications(state: St<'_>) -> Vec<notify::PhoneNotification> {
+    state.notifications.all()
+}
+
+// ---------------------------------------------------------------- windows and drag
+
+fn mirror_label(serial: &str) -> String {
+    let clean: String = serial
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    format!("mirror-{clean}")
+}
+
+/// Opens (or focuses) a separate window that shows one phone's screen.
+/// Async on purpose: building a window inside a sync command deadlocks on
+/// Windows.
+#[tauri::command]
+async fn mirror_window(app: AppHandle, serial: String, title: String) -> Result<(), String> {
+    let label = mirror_label(&serial);
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    // Same page as the main window; an init script tells it which phone
+    // to show.
+    let init = format!(
+        "window.__KOPRU_POPOUT__ = {};",
+        serde_json::to_string(&serial).map_err(|e| e.to_string())?
+    );
+    let w = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
+        .initialization_script(&init)
+        .title(format!("{title} · Köprü"))
+        .inner_size(430.0, 880.0)
+        .min_inner_size(300.0, 420.0)
+        .additional_browser_args(&browser_args())
+        .build()
+        .map_err(|e| e.to_string())?;
+    let _ = app.emit(
+        "mirror-window",
+        serde_json::json!({ "serial": serial, "open": true }),
+    );
+    let app2 = app.clone();
+    w.on_window_event(move |e| {
+        if let WindowEvent::Destroyed = e {
+            let _ = app2.emit(
+                "mirror-window",
+                serde_json::json!({ "serial": serial, "open": false }),
+            );
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn mirror_windows(app: AppHandle) -> Vec<String> {
+    app.webview_windows()
+        .keys()
+        .filter(|l| l.starts_with("mirror-"))
+        .cloned()
+        .collect()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DragReady {
+    files: Vec<String>,
+    icon: String,
+}
+
+/// Copies phone files to a temporary PC folder so they can be dragged out of
+/// Köprü into Explorer or onto the desktop.
+#[tauri::command]
+async fn drag_prepare(
+    state: St<'_>,
+    serial: String,
+    paths: Vec<String>,
+) -> Result<DragReady, String> {
+    let caps = state.devices.caps(&serial).await?;
+    let dir = state.cache_dir.join("drag").join(random_token(6));
+    let mut p = state.transfers.start(
+        &state.app,
+        "drag",
+        &serial,
+        label_for(&paths),
+        dir.to_string_lossy().into_owned(),
+    );
+    let res = files::pull(&serial, caps, &paths, &dir, &mut p).await;
+    let files = p.finish(res)?;
+    let icon = state.cache_dir.join("drag-icon.png");
+    if !icon.is_file() {
+        let _ = std::fs::create_dir_all(&state.cache_dir);
+        std::fs::write(&icon, include_bytes!("../icons/128x128.png")).map_err(|e| e.to_string())?;
+    }
+    Ok(DragReady {
+        files,
+        icon: icon.to_string_lossy().into_owned(),
+    })
+}
+
 // ---------------------------------------------------------------- startup
 
 /// WebView2 flags: Tauri's defaults plus audio without a click (the phone's
@@ -762,6 +937,8 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_drag::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let handle = app.handle().clone();
@@ -786,12 +963,14 @@ pub fn run() {
                 bridge: OnceLock::new(),
                 owns_adb: AtomicBool::new(false),
                 adb_error: Mutex::new(None),
+                notifications: Arc::new(Notifications::default()),
                 pair_cancel: Mutex::new(None),
             });
             app.manage(state.clone());
 
             // Old temporary copies from previous runs.
             let _ = std::fs::remove_dir_all(state.cache_dir.join("open"));
+            let _ = std::fs::remove_dir_all(state.cache_dir.join("drag"));
 
             tauri::async_runtime::block_on(async {
                 let info = bridge::start(state.clone()).await?;
@@ -828,6 +1007,32 @@ pub fn run() {
             }
             state.clipboard.clone().spawn_watcher(state.mirrors.clone());
             spawn_clipboard_keeper(state.clone());
+            {
+                let (s1, s2) = (state.clone(), state.clone());
+                notify::spawn_poller(
+                    handle.clone(),
+                    state.devices.clone(),
+                    state.notifications.clone(),
+                    move || s1.settings.lock().unwrap().phone_notifications,
+                    move |n| {
+                        if !s2.settings.lock().unwrap().notify_windows {
+                            return;
+                        }
+                        let title = if n.title.is_empty() {
+                            n.package.clone()
+                        } else {
+                            n.title.clone()
+                        };
+                        let _ = s2
+                            .app
+                            .notification()
+                            .builder()
+                            .title(title)
+                            .body(&n.text)
+                            .show();
+                    },
+                );
+            }
 
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Köprü")
@@ -862,6 +1067,13 @@ pub fn run() {
             mirror_start,
             mirror_stop,
             mirror_paste,
+            mirror_window,
+            mirror_windows,
+            apps_list,
+            app_action,
+            app_backup,
+            phone_notifications,
+            drag_prepare,
             send_text,
             pair_qr_start,
             pair_cancel,

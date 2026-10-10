@@ -36,6 +36,11 @@ const PAGE_HTML: &str = include_str!("../phone/index.html");
 const PAGE_JS: &str = include_str!("../phone/app.js");
 const PAGE_CSS: &str = include_str!("../phone/style.css");
 const PAGE_ICON: &str = include_str!("../phone/icon.svg");
+const PAGE_MANIFEST: &str = include_str!("../phone/manifest.webmanifest");
+const TOUCH_ICON: &[u8] = include_bytes!("../phone/apple-touch-icon.png");
+const ICON_512: &[u8] = include_bytes!("../phone/icon-512.png");
+const FONT_LATIN: &[u8] = include_bytes!("../phone/geist-latin.woff2");
+const FONT_LATIN_EXT: &[u8] = include_bytes!("../phone/geist-latin-ext.woff2");
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -404,6 +409,23 @@ pub async fn start(state: Arc<AppState>) {
         .route("/app.js", get(page_js))
         .route("/style.css", get(page_css))
         .route("/icon.svg", get(page_icon))
+        .route("/manifest.webmanifest", get(page_manifest))
+        .route(
+            "/apple-touch-icon.png",
+            get(|| async { binary("image/png", TOUCH_ICON) }),
+        )
+        .route(
+            "/icon-512.png",
+            get(|| async { binary("image/png", ICON_512) }),
+        )
+        .route(
+            "/geist-latin.woff2",
+            get(|| async { binary("font/woff2", FONT_LATIN) }),
+        )
+        .route(
+            "/geist-latin-ext.woff2",
+            get(|| async { binary("font/woff2", FONT_LATIN_EXT) }),
+        )
         .route("/api/hello", post(hello))
         .route("/api/events", get(events))
         .route("/api/text", post(text))
@@ -470,6 +492,21 @@ async fn page_css() -> Response {
 }
 async fn page_icon() -> Response {
     asset("image/svg+xml", PAGE_ICON)
+}
+async fn page_manifest() -> Response {
+    asset("application/manifest+json", PAGE_MANIFEST)
+}
+
+/// Icons and fonts never change within a version.
+fn binary(ct: &'static str, body: &'static [u8]) -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, ct),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        body,
+    )
+        .into_response()
 }
 
 fn session_key(headers: &HeaderMap, query: Option<&str>) -> Option<String> {

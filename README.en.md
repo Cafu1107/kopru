@@ -18,21 +18,26 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/ekran.png" alt="Köprü: phone screen and files" width="880" />
+  <img src="docs/screenshots/ana-sayfa.png" alt="Köprü home page: a connected phone with its live screen, battery and free space" width="880" />
 </p>
 
 ## What it does
 
 | | |
 |---|---|
+| **Home page** | Your connected phones stand side by side with their live screens, battery and free space. Screen, Files, Gallery and Send are one click away; drop a file on a phone to send it. |
 | **Phone screen on the PC** | See your Android screen live; tap, swipe and type with mouse and keyboard (non-English characters too). Back, home, recent apps, volume, power and rotate keys. F11 for full screen. |
+| **Separate window** | Open the phone screen in its own small window and keep it on top if you like. |
+| **Phone camera** | See the phone's front or back camera on the PC; take and save photos, zoom, turn on the flash (Android 12+). |
 | **Phone sound** | Sound from videos and music on the phone plays on the PC (Android 11+). |
 | **Screenshots and recordings** | One-click screenshots (Pictures > Köprü) and screen recordings with sound (Videos > Köprü). |
-| **Files** | Browse the phone, copy files and folders both ways, rename, delete. Drop files on the phone screen to put them in Downloads; drop an APK to install it. |
+| **Files** | Browse the phone, copy files and folders both ways, rename, delete. Drop files on the phone screen to put them in Downloads; drop an APK to install it. Drag files and photos out of Köprü onto the desktop or into Explorer. |
 | **Gallery** | Every photo and video from Camera, Screenshots, Downloads, WhatsApp and Telegram, newest first, with album filters. Preview, multi-select, save. |
+| **Apps** | Installed apps with their real names: open, stop, back up as APK (Downloads > Köprü > APK), uninstall, or install an APK from the PC. |
+| **Notifications** | The phone's notifications are listed in Köprü and also shown as Windows notifications. Click one to open its app on the phone. |
 | **Clipboard sync** | Copy on the PC, paste on the phone, and the other way round. |
 | **Send text and links** | Paste into the open text field on the phone, put on the phone clipboard, or open a link in the phone's browser. |
-| **iPhone and other phones** | Wi-Fi sharing: scan a QR code, approve once on the PC, then send and receive photos, videos, files and text from the phone's browser. |
+| **iPhone and other phones** | Wi-Fi sharing: scan a QR code, approve once on the PC, then send and receive photos, videos, files and text from the phone's browser. Add the phone page to the home screen and it opens like an app. |
 
 ## Download
 
@@ -57,11 +62,16 @@ You only do this once.
 
 ### iPhone or any phone (from the browser)
 
-Open **Wi-Fi sharing** in Köprü, scan the QR code with the phone camera and press **Allow** on the PC. If you cannot scan, type the address into the phone's browser and enter the 6-character code shown next to it. Both devices must be on the same Wi-Fi network.
+Open **Wi-Fi sharing** in Köprü, scan the QR code with the phone camera and press **Allow** on the PC. If you cannot scan, type the address into the phone's browser and enter the 6-character code shown under the QR code. Both devices must be on the same Wi-Fi network.
+
+The page on the phone has three tabs: **Send** (the photos and files you pick go with progress rings), **Received** (what you share from the PC) and **Text**. In Safari, **Share > Add to Home Screen** opens it like an app; the first time, type the code from the PC once.
 
 > There is no screen control for iPhones; Apple does not allow it. File, photo, video and text transfer works.
 
-<p align="center"><img src="docs/screenshots/telefon.png" alt="The page on the phone" width="260" /></p>
+<p align="center">
+  <img src="docs/screenshots/telefon.png" alt="Phone page: photos being sent" width="260" />
+  <img src="docs/screenshots/telefon-yazilar.png" alt="Phone page: texts" width="260" />
+</p>
 
 ## Shortcuts on the phone screen
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0 (2026-10-10)
+
+A new look and six new features.
+
+- **Redesigned app:** a dark "studio" look with frosted panels and a slim icon rail. The new **home page** shows each connected phone with its live screen, battery and free space, and buttons for Screen, Files, Gallery and Send. Drop a file on a phone card to send it. The **recent transfers** list sits under the phones.
+- **Screen in its own window:** open a phone's screen in a separate small window and keep it on top if you like.
+- **Phone camera:** see the phone's front or back camera on the PC. Take photos (Pictures > Köprü), record, zoom and turn on the flash (Android 12+).
+- **App manager:** installed apps with their real names. Open, stop, back up as APK (Downloads > Köprü > APK) or uninstall, and install APKs from the PC.
+- **Notifications on the PC:** the phone's notifications are listed in Köprü and also shown as Windows notifications. Click one to open its app on the phone. Both can be turned off in Settings.
+- **Drag to the desktop:** drag files and photos from Files or Gallery straight into Explorer or onto the desktop.
+- **New phone page for iPhone and other phones:**
+  - Three tabs: Send, Received and Text.
+  - A photo grid with progress rings and an overall progress bar. Failed uploads can be retried with one tap.
+  - Received pictures open full screen so you can save them.
+  - Texts appear as chat bubbles.
+  - The page can be added to the home screen and opens like an app.
+- The Wi-Fi sharing page shows the pairing code in large type under the QR code. The light theme uses a neutral grey.
+
 ## 1.0.0 (2026-10-09)
 
 First release.

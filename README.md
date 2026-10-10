@@ -18,24 +18,31 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/ekran.png" alt="Köprü: telefon ekranı ve dosyalar" width="880" />
+  <img src="docs/screenshots/ana-sayfa.png" alt="Köprü ana sayfası: bağlı telefon canlı ekranı, pil ve boş alanıyla" width="880" />
 </p>
 
 ## Neler yapar?
 
 | | |
 |---|---|
+| **Ana sayfa** | Bağlı telefonlar canlı ekranları, pil ve boş alanlarıyla yan yana durur. Ekran, Dosyalar, Galeri ve Gönder tek tıkla; bir telefonun üstüne dosya bırakınca ona gider. |
 | **Telefon ekranı bilgisayarda** | Android ekranını canlı gör; fareyle dokun, kaydır, klavyeyle yaz (Türkçe karakterler dahil). Geri, ana ekran, son uygulamalar, ses, güç ve döndürme tuşları. Tam ekran için F11. |
+| **Ayrı pencere** | Telefon ekranını kendi küçük penceresinde aç, istersen hep üstte tut. |
+| **Telefon kamerası** | Telefonun ön ya da arka kamerasını bilgisayarda gör; fotoğraf çek, kaydet, yakınlaştır, flaşı aç (Android 12 ve üzeri). |
 | **Telefonun sesi** | Telefonda çalan video ve müziğin sesi bilgisayardan gelir (Android 11 ve üzeri). |
 | **Ekran görüntüsü ve kayıt** | Tek tıkla ekran görüntüsü (Resimler > Köprü) ve sesli ekran kaydı (Videolar > Köprü). |
-| **Dosyalar** | Telefonun klasörlerinde gez, dosya ve klasörleri iki yönde kopyala, yeniden adlandır, sil. Telefon ekranına dosya bırakınca İndirilenler'e gider; APK bırakırsan yüklenir. |
+| **Dosyalar** | Telefonun klasörlerinde gez, dosya ve klasörleri iki yönde kopyala, yeniden adlandır, sil. Telefon ekranına dosya bırakınca İndirilenler'e gider; APK bırakırsan yüklenir. Dosyaları ve fotoğrafları Köprü'den masaüstüne ya da Gezgin'e sürükleyebilirsin. |
 | **Galeri** | Kamera, Ekran görüntüleri, İndirilenler, WhatsApp ve Telegram'daki tüm fotoğraf ve videolar, en yeniden eskiye, albüm filtresiyle. Önizle, toplu seç, indir. |
+| **Uygulamalar** | Yüklü uygulamalar gerçek adlarıyla: aç, durdur, APK olarak yedekle (İndirilenler > Köprü > APK), kaldır ya da bilgisayardan APK yükle. |
+| **Bildirimler** | Telefona gelen bildirimler Köprü'de listelenir ve Windows bildirimi olarak da çıkar. Birine tıklayınca uygulaması telefonda açılır. |
 | **Pano senkronu** | Bilgisayarda kopyaladığını telefonda, telefonda kopyaladığını bilgisayarda yapıştır. |
 | **Yazı ve link gönder** | Telefonda açık yazı alanına yapıştır, telefon panosuna koy ya da linki telefonun tarayıcısında aç. |
-| **iPhone ve diğer telefonlar** | Wi-Fi paylaşım: QR kodu okut, bilgisayarda bir kez onayla, telefonun tarayıcısından fotoğraf, video, dosya ve yazı gönder ve al. |
+| **iPhone ve diğer telefonlar** | Wi-Fi paylaşım: QR kodu okut, bilgisayarda bir kez onayla, telefonun tarayıcısından fotoğraf, video, dosya ve yazı gönder ve al. Telefon sayfası ana ekrana eklenince uygulama gibi açılır. |
 
 <p align="center">
-  <img src="docs/screenshots/galeri.png" alt="Galeri" width="430" />
+  <img src="docs/screenshots/ekran.png" alt="Telefon ekranı ve dosyalar" width="430" />
+  <img src="docs/screenshots/kamera.png" alt="Telefon kamerası ve galeri" width="430" />
+  <img src="docs/screenshots/uygulamalar.png" alt="Uygulama yöneticisi" width="430" />
   <img src="docs/screenshots/paylasim.png" alt="Wi-Fi paylaşım" width="430" />
 </p>
 
@@ -62,11 +69,16 @@ Bu adımları yalnızca ilk seferde yaparsın. Sonra telefon her takışta Köpr
 
 ### iPhone ya da herhangi bir telefon (tarayıcıdan)
 
-Köprü'de **Wi-Fi paylaşım** sayfasını aç, telefonun kamerasıyla QR kodu okut ve bilgisayarda çıkan isteğe **İzin ver** de. QR okutamıyorsan adresi telefonun tarayıcısına yaz ve adresin yanındaki 6 karakterlik kodu gir. İki cihaz aynı Wi-Fi ağında olmalı.
+Köprü'de **Wi-Fi paylaşım** sayfasını aç, telefonun kamerasıyla QR kodu okut ve bilgisayarda çıkan isteğe **İzin ver** de. QR okutamıyorsan adresi telefonun tarayıcısına yaz ve QR kodun altındaki 6 karakterlik kodu gir. İki cihaz aynı Wi-Fi ağında olmalı.
+
+Telefondaki sayfanın üç sekmesi var: **Gönder** (seçtiğin fotoğraf ve dosyalar ilerleme halkalarıyla gider), **Gelenler** (bilgisayardan paylaştıkların) ve **Yazılar**. Safari'de **Paylaş > Ana Ekrana Ekle** ile sayfayı uygulama gibi açabilirsin; ilk açılışta bilgisayardaki kodu bir kez yazarsın.
 
 > iPhone'da ekran kontrolü yoktur; Apple buna izin vermiyor. Dosya, fotoğraf, video ve yazı aktarımı çalışır.
 
-<p align="center"><img src="docs/screenshots/telefon.png" alt="Telefon tarafındaki sayfa" width="260" /></p>
+<p align="center">
+  <img src="docs/screenshots/telefon.png" alt="Telefon sayfası: gönderilen fotoğraflar" width="260" />
+  <img src="docs/screenshots/telefon-yazilar.png" alt="Telefon sayfası: yazılar" width="260" />
+</p>
 
 ## Kısayollar
 

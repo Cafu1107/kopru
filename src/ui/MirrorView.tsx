@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   ArrowCounterClockwise,
   ArrowsIn,
   ArrowsOut,
+  ArrowsClockwise,
   BellSimple,
+  Lightning,
+  MagnifyingGlassMinus,
+  MagnifyingGlassPlus,
+  PictureInPicture,
   Camera,
   CaretLeft,
   Circle,
@@ -22,7 +27,7 @@ import {
   SunDim,
   X,
 } from '@phosphor-icons/react';
-import { api, bridgeUrl, type Device, type MirrorInfo, type MirrorOptions, type Quality } from '../lib/api';
+import { api, bridgeUrl, saveSnap, type Device, type MirrorInfo, type MirrorOptions, type Quality } from '../lib/api';
 import { AudioPlayer } from '../mirror/audio';
 import { Key, intentFor, isPlainAscii } from '../mirror/input';
 import * as P from '../mirror/protocol';
@@ -31,6 +36,7 @@ import { VideoPlayer } from '../mirror/video';
 import { errorText } from '../i18n';
 import { tNow, useStore, useT } from '../store';
 import { clock, useInterval } from './kit';
+import { DeviceObject } from './Phone';
 import { useDropTarget } from '../lib/drop';
 
 type Phase = 'idle' | 'connecting' | 'live' | 'ended' | 'error';
@@ -49,9 +55,19 @@ interface Props {
   device: Device;
   /** Files dropped on the screen go to Downloads (APKs are installed). */
   onDropFiles: (paths: string[]) => void;
+  /** The phone screen (controllable) or one of its cameras (Android 12+). */
+  kind?: 'screen' | 'camera';
+  /** Slot above the phone (screen/camera switch). */
+  top?: ReactNode;
+  autoStart?: boolean;
+  /** Moves the screen into its own window (not shown inside that window). */
+  onPopout?: () => void;
+  /** The screen has the whole window to itself (pop-out). */
+  solo?: boolean;
 }
 
-export function MirrorView({ device, onDropFiles }: Props) {
+export function MirrorView({ device, onDropFiles, kind = 'screen', top, autoStart, onPopout, solo }: Props) {
+  const camera = kind === 'camera';
   const t = useT();
   const fullscreen = useStore((s) => s.fullscreen);
   const dragOver = useStore((s) => s.dragOver);
@@ -66,6 +82,8 @@ export function MirrorView({ device, onDropFiles }: Props) {
   const [recSec, setRecSec] = useState(0);
   const [fps, setFps] = useState(0);
   const [warnInject, setWarnInject] = useState(false);
+  const [facing, setFacing] = useState<'back' | 'front'>('back');
+  const [torch, setTorch] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -122,6 +140,12 @@ export function MirrorView({ device, onDropFiles }: Props) {
     try {
       const opus = await AudioPlayer.opusSupported();
       const opts = optionsFor(s?.quality ?? 'auto', device.connection === 'wifi', s?.audio ?? true, opus, s?.stayAwake ?? true);
+      if (camera) {
+        opts.camera = facingRef.current;
+        opts.audio = false;
+        opts.maxSize = Math.min(opts.maxSize || 1920, 1920);
+        setTorch(false);
+      }
       const mi = await api.mirrorStart(device.serial, opts);
       idRef.current = mi.id;
       setInfo(mi);
@@ -175,7 +199,15 @@ export function MirrorView({ device, onDropFiles }: Props) {
       setPhase('error');
       setError(errorText(tNow(), e));
     }
-  }, [device.serial, device.connection, send, teardown, t, sound]);
+  }, [device.serial, device.connection, send, teardown, t, sound, camera]);
+
+  const facingRef = useRef<'back' | 'front'>('back');
+  facingRef.current = facing;
+
+  useEffect(() => {
+    if (autoStart && device.state === 'device') void start();
+    // only on mount
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Stop when the phone goes away or the view unmounts.
   useEffect(() => () => teardown(), [teardown]);
@@ -200,11 +232,13 @@ export function MirrorView({ device, onDropFiles }: Props) {
       if (!w || !h) return;
       const body = col.parentElement as HTMLElement;
       const frame = 14;
-      const nav = 46; // back/home/recents row under the phone
-      const rail = 58; // side toolbar and its gap
-      const pad = 36;
+      const nav = camera ? 0 : 46; // back/home/recents row under the phone
+      const rail = 64; // side toolbar and its gap
+      const pad = solo ? 20 : 36;
       const availH = stage.clientHeight - 24 - frame - nav;
-      const maxColW = fullscreen ? body.clientWidth : Math.max(380, body.clientWidth * 0.6);
+      // A landscape picture must leave the side panel room to work.
+      const share = w > h ? 0.5 : 0.6;
+      const maxColW = fullscreen || solo ? body.clientWidth : Math.max(380, body.clientWidth * share);
       let dh = availH;
       let dw = (dh * w) / h;
       if (dw + frame + rail + pad > maxColW) {
@@ -214,14 +248,14 @@ export function MirrorView({ device, onDropFiles }: Props) {
       dw = Math.max(120, Math.floor(dw));
       dh = Math.max(120, Math.floor(dh));
       setDisplay({ w: dw, h: dh });
-      if (!fullscreen) col.style.setProperty('--mirror-w', `${Math.max(380, dw + frame + rail + pad)}px`);
+      if (!fullscreen && !solo) col.style.setProperty('--mirror-w', `${Math.max(380, dw + frame + rail + pad)}px`);
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(stage);
     ro.observe(col.parentElement as HTMLElement);
     return () => ro.disconnect();
-  }, [size, fullscreen]);
+  }, [size, fullscreen, camera, solo]);
 
   useEffect(() => {
     if (fullscreen) return;
@@ -255,7 +289,7 @@ export function MirrorView({ device, onDropFiles }: Props) {
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (phase !== 'live') return;
+    if (phase !== 'live' || camera) return;
     e.currentTarget.focus();
     if (e.pointerType === 'touch') {
       send(P.touch(P.MotionAction.Down, BigInt(e.pointerId), pos(e), 1, 0, 0));
@@ -275,6 +309,7 @@ export function MirrorView({ device, onDropFiles }: Props) {
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (camera) return;
     if (e.pointerType === 'touch') {
       if (e.buttons) send(P.touch(P.MotionAction.Move, BigInt(e.pointerId), pos(e), 1, 0, 0));
       return;
@@ -283,6 +318,7 @@ export function MirrorView({ device, onDropFiles }: Props) {
   };
 
   const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (camera) return;
     if (e.pointerType === 'touch') {
       send(P.touch(P.MotionAction.Up, BigInt(e.pointerId), pos(e), 0, 0, 0));
       return;
@@ -298,14 +334,14 @@ export function MirrorView({ device, onDropFiles }: Props) {
   };
 
   const onWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    if (phase !== 'live') return;
+    if (phase !== 'live' || camera) return;
     const unit = e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 1 / 10 : 100;
     const clamp = (v: number) => Math.max(-16, Math.min(16, v));
     send(P.scroll(pos(e), clamp(-e.deltaX / unit), clamp(-e.deltaY / unit)));
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
-    if (phase !== 'live' || e.nativeEvent.isComposing) return;
+    if (phase !== 'live' || camera || e.nativeEvent.isComposing) return;
     if (e.key === 'F11') return; // handled globally
     const intent = intentFor({
       key: e.key,
@@ -347,7 +383,7 @@ export function MirrorView({ device, onDropFiles }: Props) {
   };
 
   const onKeyUp = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
-    if (phase !== 'live') return;
+    if (phase !== 'live' || camera) return;
     const intent = intentFor({
       key: e.key,
       code: e.code,
@@ -374,6 +410,26 @@ export function MirrorView({ device, onDropFiles }: Props) {
     } catch (e) {
       toast('error', errorText(t, e));
     }
+  };
+
+  const shoot = async () => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
+    if (!blob) return;
+    try {
+      const path = await saveSnap(blob);
+      toast('ok', t('camera.saved'), { label: t('tr.show'), run: () => void api.reveal(path) });
+    } catch (e) {
+      toast('error', errorText(t, e));
+    }
+  };
+
+  const switchCamera = () => {
+    const next = facing === 'back' ? 'front' : 'back';
+    facingRef.current = next;
+    setFacing(next);
+    void start();
   };
 
   const toggleRecord = async () => {
@@ -428,7 +484,7 @@ export function MirrorView({ device, onDropFiles }: Props) {
   const audioOk = !!info?.audio;
 
   const navKeys = (
-    <div className="nav-keys">
+    <div className="nav-keys glass">
       <button className="icon-btn" title={t('mirror.back')} disabled={!live} onClick={() => { send(P.backOrScreenOn(0)); send(P.backOrScreenOn(1)); }}>
         <CaretLeft size={19} weight="bold" />
       </button>
@@ -441,19 +497,51 @@ export function MirrorView({ device, onDropFiles }: Props) {
     </div>
   );
 
+  const cameraBar = (
+    <div className="cam-controls glass">
+      <button className="icon-btn" title={t('camera.switch')} disabled={!live} onClick={switchCamera}>
+        <ArrowsClockwise size={19} />
+      </button>
+      <button
+        className={`icon-btn${torch ? ' on' : ''}`}
+        title={t('camera.torch')}
+        disabled={!live || facing === 'front'}
+        onClick={() => {
+          send(new Uint8Array([18, torch ? 0 : 1]));
+          setTorch(!torch);
+        }}
+      >
+        <Lightning size={19} weight={torch ? 'fill' : 'regular'} />
+      </button>
+      <button className="icon-btn" title={t('camera.zoomOut')} disabled={!live} onClick={() => send(new Uint8Array([20]))}>
+        <MagnifyingGlassMinus size={19} />
+      </button>
+      <button className="shutter" title={t('camera.shot')} disabled={!live} onClick={() => void shoot()} />
+      <button className="icon-btn" title={t('camera.zoomIn')} disabled={!live} onClick={() => send(new Uint8Array([19]))}>
+        <MagnifyingGlassPlus size={19} />
+      </button>
+      <button className={`icon-btn${recording ? ' rec' : ''}`} title={recording ? t('mirror.stopRecord') : t('mirror.record')} disabled={!live} onClick={toggleRecord}>
+        {recording ? <Square size={14} weight="fill" /> : <Record size={19} />}
+      </button>
+      <button className="icon-btn" title={t('camera.close')} onClick={stop}>
+        <X size={18} />
+      </button>
+    </div>
+  );
+
   const rail = (
-    <div className="rail">
+    <div className="rail-tools glass">
       <button className="icon-btn" title={t('mirror.power')} disabled={!live} onClick={() => key(Key.POWER)}>
-        <Power size={18} />
+        <Power size={19} />
       </button>
       <button className="icon-btn" title={t('mirror.volUp')} disabled={!live} onClick={() => key(Key.VOLUME_UP)}>
-        <SpeakerSimpleHigh size={18} />
+        <SpeakerSimpleHigh size={19} />
       </button>
       <button className="icon-btn" title={t('mirror.volDown')} disabled={!live} onClick={() => key(Key.VOLUME_DOWN)}>
-        <SpeakerSimpleLow size={18} />
+        <SpeakerSimpleLow size={19} />
       </button>
       <button className="icon-btn" title={t('mirror.rotate')} disabled={!live} onClick={() => send(P.simple(P.MsgType.RotateDevice))}>
-        <ArrowCounterClockwise size={18} />
+        <ArrowCounterClockwise size={19} />
       </button>
       <button
         className="icon-btn"
@@ -464,14 +552,14 @@ export function MirrorView({ device, onDropFiles }: Props) {
           notifOpen.current = !notifOpen.current;
         }}
       >
-        <BellSimple size={18} />
+        <BellSimple size={19} />
       </button>
       <span className="sep" />
       <button className="icon-btn" title={t('mirror.screenshot')} disabled={!live} onClick={screenshot}>
-        <Camera size={18} />
+        <Camera size={19} />
       </button>
       <button className={`icon-btn${recording ? ' rec' : ''}`} title={recording ? t('mirror.stopRecord') : t('mirror.record')} disabled={!live} onClick={toggleRecord}>
-        {recording ? <Square size={14} weight="fill" /> : <Record size={18} />}
+        {recording ? <Square size={14} weight="fill" /> : <Record size={19} />}
       </button>
       <button
         className={`icon-btn${sound && audioOk ? ' on' : ''}`}
@@ -479,7 +567,7 @@ export function MirrorView({ device, onDropFiles }: Props) {
         disabled={!live || !audioOk}
         onClick={() => setSound((v) => !v)}
       >
-        {sound && audioOk ? <SpeakerHigh size={18} /> : <SpeakerSlash size={18} />}
+        {sound && audioOk ? <SpeakerHigh size={19} /> : <SpeakerSlash size={19} />}
       </button>
       <button
         className={`icon-btn${screenOff ? ' on' : ''}`}
@@ -490,11 +578,24 @@ export function MirrorView({ device, onDropFiles }: Props) {
           setScreenOff(!screenOff);
         }}
       >
-        {screenOff ? <SunDim size={18} /> : <Sun size={18} />}
+        {screenOff ? <SunDim size={19} /> : <Sun size={19} />}
       </button>
       <button className="icon-btn" title={fullscreen ? t('mirror.exitFullscreen') : t('mirror.fullscreen')} disabled={!live} onClick={() => void setFull(!fullscreen)}>
-        {fullscreen ? <ArrowsIn size={18} /> : <ArrowsOut size={18} />}
+        {fullscreen ? <ArrowsIn size={19} /> : <ArrowsOut size={19} />}
       </button>
+      {onPopout && (
+        <button
+          className="icon-btn"
+          title={t('device.popout')}
+          onClick={() => {
+            teardown();
+            setPhase('idle');
+            onPopout();
+          }}
+        >
+          <PictureInPicture size={19} />
+        </button>
+      )}
       <span className="sep" />
       <button className="icon-btn" title={t('mirror.stop')} onClick={stop}>
         <X size={18} />
@@ -502,16 +603,19 @@ export function MirrorView({ device, onDropFiles }: Props) {
     </div>
   );
 
+  const landscape = size.w > size.h;
+
   return (
-    <div className="mirror-col" ref={colRef} data-drop={`mirror:${device.serial}`}>
+    <div className="mirror-col" ref={colRef} data-drop={camera ? undefined : `mirror:${device.serial}`}>
+      <div className="stage-switch">{top}</div>
       <div className="mirror-stage" ref={stageRef}>
         {recording && <div className="rec-pill">{`${t('mirror.recording')} ${clock(recSec)}`}</div>}
         <div className={`phone-wrap${showCanvas ? '' : ' hidden'}`} style={phase === 'connecting' ? { opacity: 0.001, position: 'absolute' } : undefined}>
-          <div className="phone-frame">
+          <div className={`phone-frame${landscape ? ' landscape' : ''}`}>
             <canvas
               ref={canvasRef}
-              tabIndex={0}
-              style={{ width: display.w || undefined, height: display.h || undefined }}
+              tabIndex={camera ? -1 : 0}
+              style={{ width: display.w || undefined, height: display.h || undefined, cursor: camera ? 'default' : undefined }}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -523,37 +627,39 @@ export function MirrorView({ device, onDropFiles }: Props) {
               onAuxClick={(e) => e.preventDefault()}
             />
           </div>
-          {navKeys}
+          {camera ? cameraBar : navKeys}
         </div>
-        {live && rail}
+        {live && !camera && rail}
         {!live && (
-          <div className="mirror-placeholder">
-            <div>
-              {phase === 'connecting' ? (
-                <>
-                  <div className="spinner lg" />
-                  <p>{t('mirror.connecting')}</p>
-                </>
-              ) : (
-                <>
-                  <DeviceMobileCamera size={40} weight="light" color="#ff7a47" />
-                  {phase === 'error' && <p style={{ color: '#ffb59c' }}>{t('mirror.failed')}</p>}
-                  {phase === 'ended' && <p>{t('mirror.ended')}</p>}
-                  {phase === 'idle' && <p>{t('mirror.startHint')}</p>}
-                  <button className="btn primary" onClick={start} disabled={device.state !== 'device'}>
-                    {phase === 'idle' ? t('mirror.start') : t('mirror.retry')}
-                  </button>
-                  {error && phase === 'error' && (
-                    <p className="selectable" style={{ fontSize: 11.5, maxHeight: 120, overflow: 'auto', overflowWrap: 'anywhere' }}>
-                      {error}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
+          <div className="mirror-placeholder pedestal">
+            <DeviceObject width={230}>
+              <div className="screen-state">
+                {phase === 'connecting' ? (
+                  <>
+                    <div className="spinner lg" />
+                    <p>{camera ? t('camera.connecting') : t('mirror.connecting')}</p>
+                  </>
+                ) : (
+                  <>
+                    {camera ? <Camera size={40} weight="duotone" /> : <DeviceMobileCamera size={40} weight="duotone" />}
+                    {phase === 'error' && <p style={{ color: '#ffb59c' }}>{camera ? t('err.camera') : t('mirror.failed')}</p>}
+                    {phase === 'ended' && <p>{t('mirror.ended')}</p>}
+                    {phase === 'idle' && <p>{camera ? t('camera.hint') : t('mirror.startHint')}</p>}
+                    <button className="btn primary" onClick={start} disabled={device.state !== 'device'}>
+                      {phase === 'idle' ? (camera ? t('camera.start') : t('mirror.start')) : t('mirror.retry')}
+                    </button>
+                    {error && phase === 'error' && (
+                      <p className="selectable" style={{ fontSize: 11, maxHeight: 110, overflow: 'auto', overflowWrap: 'anywhere', opacity: 0.8 }}>
+                        {error}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            </DeviceObject>
           </div>
         )}
-        {dragOver === `mirror:${device.serial}` && (
+        {dragOver === `mirror:${device.serial}` && !camera && (
           <div className="drop-veil">
             <div>
               <DownloadSimple size={30} />
@@ -568,10 +674,10 @@ export function MirrorView({ device, onDropFiles }: Props) {
           <div className="notice warn" style={{ textAlign: 'left' }}>
             {t('mirror.injectDenied')}
           </div>
-        ) : live ? (
+        ) : live && !camera ? (
           <span>
             {t('mirror.typingHint')}
-            {fps > 0 && <span className="mono" style={{ marginLeft: 8 }}>{t('mirror.stats', { fps })}</span>}
+            {fps > 0 && <span className="mono" style={{ marginLeft: 8, whiteSpace: 'nowrap' }}>{t('mirror.stats', { fps })}</span>}
           </span>
         ) : null}
       </div>

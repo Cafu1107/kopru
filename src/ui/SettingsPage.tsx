@@ -45,7 +45,7 @@ export function SettingsPage() {
         </div>
       </div>
       <div className="settings">
-        <section className="card set-group">
+        <section className="glass set-group">
           <h2>{t('set.general')}</h2>
           <div className="set-row">
             <div className="set-text">
@@ -97,7 +97,7 @@ export function SettingsPage() {
           </div>
         </section>
 
-        <section className="card set-group">
+        <section className="glass set-group">
           <h2>{t('set.mirror')}</h2>
           <div className="set-row">
             <div className="set-text">
@@ -128,6 +128,20 @@ export function SettingsPage() {
           </div>
           <div className="set-row">
             <div className="set-text">
+              <div className="set-title">{t('set.notifs')}</div>
+              <div className="set-hint">{t('set.notifsHint')}</div>
+            </div>
+            <Toggle on={settings.phoneNotifications} onChange={(v) => void save({ phoneNotifications: v })} label={t('set.notifs')} />
+          </div>
+          <div className="set-row">
+            <div className="set-text">
+              <div className="set-title">{t('set.notifyWindows')}</div>
+              <div className="set-hint">{t('set.notifyWindowsHint')}</div>
+            </div>
+            <Toggle on={settings.notifyWindows} onChange={(v) => void save({ notifyWindows: v })} label={t('set.notifyWindows')} />
+          </div>
+          <div className="set-row">
+            <div className="set-text">
               <div className="set-title">{t('set.clipboard')}</div>
               <div className="set-hint">{t('set.clipboardHint')}</div>
             </div>
@@ -135,7 +149,7 @@ export function SettingsPage() {
           </div>
         </section>
 
-        <section className="card set-group">
+        <section className="glass set-group">
           <h2>{t('set.share')}</h2>
           <div className="set-row">
             <div className="set-text">
@@ -190,7 +204,7 @@ export function SettingsPage() {
           </div>
         </section>
 
-        <section className="card set-group">
+        <section className="glass set-group">
           <h2>{t('set.about')}</h2>
           <div className="set-row">
             <div className="set-text">
