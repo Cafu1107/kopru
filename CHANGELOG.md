@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Updated to Tauri 2.13, React 19.3, TypeScript 7, Vite 8 and Vitest 5. Rust crates: tower-http 0.7, rand 0.10, sha2 0.11, if-addrs 0.16.
+- Log and file timestamps now use the `time` crate instead of `chrono`.
+- Dependabot keeps npm packages, Rust crates and GitHub Actions up to date.
+
 ## 1.1.0 (2026-10-10)
 
 A new look and six new features.
