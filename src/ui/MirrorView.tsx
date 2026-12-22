@@ -105,7 +105,7 @@ export function MirrorView({ device, onDropFiles, kind = 'screen', top, autoStar
 
   useDropTarget(`mirror:${device.serial}`, onDropFiles);
 
-  const send = useCallback((msg: Uint8Array) => {
+  const send = useCallback((msg: P.Msg) => {
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(msg);
   }, []);

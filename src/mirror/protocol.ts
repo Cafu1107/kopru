@@ -34,6 +34,9 @@ const CLIPBOARD_MAX = (1 << 18) - 14;
 const encoder = new TextEncoder();
 
 /** UTF-8 bytes of `text`, cut at a character boundary to at most `max` bytes. */
+/** A control message: always a fresh ArrayBuffer-backed array, as WebSocket.send needs. */
+export type Msg = Uint8Array<ArrayBuffer>;
+
 export function utf8Prefix(text: string, max: number): Uint8Array {
   const bytes = encoder.encode(text);
   if (bytes.length <= max) return bytes;
@@ -68,7 +71,7 @@ function writePosition(v: DataView, at: number, p: Position) {
   v.setUint16(at + 10, p.height);
 }
 
-export function keycode(action: number, code: number, repeat = 0, metaState = 0): Uint8Array {
+export function keycode(action: number, code: number, repeat = 0, metaState = 0): Msg {
   const b = new Uint8Array(14);
   const v = new DataView(b.buffer);
   b[0] = MsgType.InjectKeycode;
@@ -79,7 +82,7 @@ export function keycode(action: number, code: number, repeat = 0, metaState = 0)
   return b;
 }
 
-export function injectText(text: string): Uint8Array {
+export function injectText(text: string): Msg {
   const t = utf8Prefix(text, INJECT_TEXT_MAX);
   const b = new Uint8Array(5 + t.length);
   b[0] = MsgType.InjectText;
@@ -95,7 +98,7 @@ export function touch(
   pressure: number,
   actionButton: number,
   buttons: number,
-): Uint8Array {
+): Msg {
   const b = new Uint8Array(32);
   const v = new DataView(b.buffer);
   b[0] = MsgType.InjectTouch;
@@ -109,7 +112,7 @@ export function touch(
 }
 
 /** `hscroll`/`vscroll` in notches, positive = left/up (Android convention). */
-export function scroll(pos: Position, hscroll: number, vscroll: number, buttons = 0): Uint8Array {
+export function scroll(pos: Position, hscroll: number, vscroll: number, buttons = 0): Msg {
   const b = new Uint8Array(21);
   const v = new DataView(b.buffer);
   b[0] = MsgType.InjectScroll;
@@ -120,19 +123,19 @@ export function scroll(pos: Position, hscroll: number, vscroll: number, buttons 
   return b;
 }
 
-export function backOrScreenOn(action: number): Uint8Array {
+export function backOrScreenOn(action: number): Msg {
   return new Uint8Array([MsgType.BackOrScreenOn, action]);
 }
 
-export function simple(type: number): Uint8Array {
+export function simple(type: number): Msg {
   return new Uint8Array([type]);
 }
 
-export function getClipboard(copyKey: number): Uint8Array {
+export function getClipboard(copyKey: number): Msg {
   return new Uint8Array([MsgType.GetClipboard, copyKey]);
 }
 
-export function setClipboard(sequence: bigint, text: string, paste: boolean): Uint8Array {
+export function setClipboard(sequence: bigint, text: string, paste: boolean): Msg {
   const t = utf8Prefix(text, CLIPBOARD_MAX);
   const b = new Uint8Array(14 + t.length);
   const v = new DataView(b.buffer);
@@ -144,11 +147,11 @@ export function setClipboard(sequence: bigint, text: string, paste: boolean): Ui
   return b;
 }
 
-export function displayPower(on: boolean): Uint8Array {
+export function displayPower(on: boolean): Msg {
   return new Uint8Array([MsgType.SetDisplayPower, on ? 1 : 0]);
 }
 
-export function scanFile(path: string): Uint8Array {
+export function scanFile(path: string): Msg {
   const t = utf8Prefix(path, 256);
   const b = new Uint8Array(5 + t.length);
   b[0] = MsgType.ScanFile;
