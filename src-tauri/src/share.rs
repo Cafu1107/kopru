@@ -169,7 +169,7 @@ pub fn lan_ips() -> Vec<IpAddr> {
 
 /// 6 characters, no look-alikes (0/O, 1/I/L): easy to read off the screen.
 fn pair_code() -> String {
-    use rand::Rng;
+    use rand::RngExt;
     const CHARS: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     let mut rng = rand::rng();
     (0..6)
