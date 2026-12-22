@@ -91,7 +91,21 @@ pub fn random_token(bytes: usize) -> String {
 
 /// Local time for file names, e.g. "2026-10-09 21.04.33".
 pub fn stamp() -> String {
-    chrono::Local::now().format("%Y-%m-%d %H.%M.%S").to_string()
+    // On Windows the local offset is always known; UTC is only a fallback.
+    let now = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
+    stamp_of(now)
+}
+
+fn stamp_of(t: time::OffsetDateTime) -> String {
+    format!(
+        "{:04}-{:02}-{:02} {:02}.{:02}.{:02}",
+        t.year(),
+        u8::from(t.month()),
+        t.day(),
+        t.hour(),
+        t.minute(),
+        t.second()
+    )
 }
 
 // ---------------------------------------------------------------- app
@@ -1127,4 +1141,16 @@ pub fn run() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod stamp_tests {
+    #[test]
+    fn file_name_stamp_is_zero_padded_and_has_no_colons() {
+        let t = time::OffsetDateTime::from_unix_timestamp(1_791_579_873).unwrap(); // 2026-10-09 21:04:33 UTC
+        assert_eq!(super::stamp_of(t), "2026-10-09 21.04.33");
+        let s = super::stamp();
+        assert_eq!(s.len(), 19);
+        assert!(!s.contains(':'));
+    }
 }
