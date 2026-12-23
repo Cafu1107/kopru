@@ -50,7 +50,7 @@
     "category": "Utility",
     "shortDescription": "Phone and PC, connected",
     "longDescription": "Köprü moves files, photos, videos and text between your phone and your PC over USB or Wi-Fi, and lets you see and use your Android phone's screen from the PC. Nothing to install on the phone.",
-    "copyright": "Copyright (c) 2026 Cafu1107. MIT License.",
+    "copyright": "Copyright (c) 2026 cankaragoz11. MIT License.",
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
@@ -67,6 +67,6 @@
       }
     },
     "publisher": "Cafu1107",
-    "homepage": "https://github.com/Cafu1107/kopru"
+    "homepage": "https://github.com/cankaragoz11/kopru"
   }
 }

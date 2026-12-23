@@ -11,11 +11,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Cafu1107/kopru/releases/latest/download/Kopru_x64-setup.exe"><img alt="Windows için indir" src="https://img.shields.io/badge/Windows%20i%C3%A7in%20indir-Kopru__x64--setup.exe-ff5b1f?style=for-the-badge&logo=windows&logoColor=white" /></a>
+  <a href="https://github.com/cankaragoz11/kopru/releases/latest/download/Kopru_x64-setup.exe"><img alt="Windows için indir" src="https://img.shields.io/badge/Windows%20i%C3%A7in%20indir-Kopru__x64--setup.exe-ff5b1f?style=for-the-badge&logo=windows&logoColor=white" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Cafu1107/kopru/releases/latest"><img alt="Sürüm 1.1.0" src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.1.0-ff5b1f" /></a>
+  <a href="https://github.com/cankaragoz11/kopru/releases/latest"><img alt="Sürüm 1.1.0" src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.1.0-ff5b1f" /></a>
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1a1512" />
   <img alt="Tauri 2 + React" src="https://img.shields.io/badge/Tauri%202-React%2019-1a1512" />
   <a href="LICENSE"><img alt="Lisans: MIT" src="https://img.shields.io/badge/lisans-MIT-1a1512" /></a>
@@ -53,7 +53,7 @@
 
 ## İndir
 
-[**Kopru_x64-setup.exe**](https://github.com/Cafu1107/kopru/releases/latest/download/Kopru_x64-setup.exe) (Windows 10/11, 64 bit). Kurulum yönetici izni istemez.
+[**Kopru_x64-setup.exe**](https://github.com/cankaragoz11/kopru/releases/latest/download/Kopru_x64-setup.exe) (Windows 10/11, 64 bit). Kurulum yönetici izni istemez.
 
 > Kurulum dosyası imzasız olduğu için Windows **"Bilgisayarınız Windows tarafından korundu"** diyebilir. **Ek bilgi > Yine de çalıştır**'a tıkla. Dosyanın doğru olduğunu sürüm sayfasındaki `.sha256` dosyasıyla kontrol edebilirsin.
 
@@ -140,4 +140,4 @@ Ekran yansıtma, Genymobile'ın açık kaynak [scrcpy](https://github.com/Genymo
 
 ## Lisans
 
-[MIT](LICENSE) © 2026 Cafu1107
+[MIT](LICENSE) © 2026 cankaragoz11

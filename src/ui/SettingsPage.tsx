@@ -211,7 +211,7 @@ export function SettingsPage() {
               <div className="set-title">Köprü</div>
               <div className="set-hint">{t('set.version', { v: info?.version ?? '' })}</div>
             </div>
-            <button className="btn sm ghost" onClick={() => void openUrl('https://github.com/Cafu1107/kopru')}>
+            <button className="btn sm ghost" onClick={() => void openUrl('https://github.com/cankaragoz11/kopru')}>
               <GithubLogo size={16} />
               {t('set.github')}
             </button>

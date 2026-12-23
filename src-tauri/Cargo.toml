@@ -2,7 +2,7 @@
 name = "kopru"
 version = "1.1.0"
 description = "Move files, photos, videos and text between your phone and PC, and use your Android phone from the PC"
-authors = ["Cafu1107"]
+authors = ["cankaragoz11"]
 license = "MIT"
 edition = "2021"
 rust-version = "1.82"

@@ -11,11 +11,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Cafu1107/kopru/releases/latest/download/Kopru_x64-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-Kopru__x64--setup.exe-ff5b1f?style=for-the-badge&logo=windows&logoColor=white" /></a>
+  <a href="https://github.com/cankaragoz11/kopru/releases/latest/download/Kopru_x64-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download%20for%20Windows-Kopru__x64--setup.exe-ff5b1f?style=for-the-badge&logo=windows&logoColor=white" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Cafu1107/kopru/releases/latest"><img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-ff5b1f" /></a>
+  <a href="https://github.com/cankaragoz11/kopru/releases/latest"><img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-ff5b1f" /></a>
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-1a1512" />
   <img alt="Tauri 2 + React" src="https://img.shields.io/badge/Tauri%202-React%2019-1a1512" />
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1a1512" /></a>
@@ -46,7 +46,7 @@
 
 ## Download
 
-[**Kopru_x64-setup.exe**](https://github.com/Cafu1107/kopru/releases/latest/download/Kopru_x64-setup.exe) (Windows 10/11, 64-bit). No administrator rights needed.
+[**Kopru_x64-setup.exe**](https://github.com/cankaragoz11/kopru/releases/latest/download/Kopru_x64-setup.exe) (Windows 10/11, 64-bit). No administrator rights needed.
 
 > The installer is not code-signed, so Windows may say **"Windows protected your PC"**. Click **More info > Run anyway**. You can check the file against the `.sha256` file on the release page.
 
@@ -122,4 +122,4 @@ Screen mirroring uses the phone-side server of Genymobile's open-source [scrcpy]
 
 ## License
 
-[MIT](LICENSE) © 2026 Cafu1107
+[MIT](LICENSE) © 2026 cankaragoz11
