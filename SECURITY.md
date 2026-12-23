@@ -4,7 +4,7 @@ Köprü links a phone and a Windows PC. This page explains what it exposes, how 
 
 ## Reporting a vulnerability
 
-Please report security problems privately to the maintainer, [@Cafu1107](https://github.com/Cafu1107), and do not post details in a public place. Include the Köprü version (Settings > About), the Windows version, and steps to reproduce.
+Please report security problems privately through [GitHub's private vulnerability reporting](https://github.com/Cafu1107/kopru/security/advisories/new), and do not post details in a public place. Include the Köprü version (Settings > About), the Windows version, and steps to reproduce.
 
 Only the latest release gets security fixes.
 
